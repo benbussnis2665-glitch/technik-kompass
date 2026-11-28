@@ -1,5 +1,5 @@
 /* Erzeugt die Gerätebilder für die statische Seite aus der Original-Seite (src/original.html).
-   - Handys: 3D-Standbild (WebP) + Dreh-Sprite (WebP, 60 Bilder im Raster 10×6, also 6° pro Bild) aus dem eigenen WebGL-Renderer (TK3D)
+   - Handys: 3D-Standbild (WebP) + Dreh-Sprites (WebP, 120 Bilder = 3° pro Bild, verteilt auf 2 Blätter mit je 60 Bildern im Raster 10×6) aus dem eigenen WebGL-Renderer (TK3D)
    - alle anderen Geräte: SVG-Zeichnung aus art()
    - Kategorien: Titel-Illustration aus TKArt (als WebP)
    Ausgabe: assets/gen/… und assets/gen/manifest.json (Schlüssel: Gruppen-ID + "|" + Gerätename).
@@ -8,7 +8,7 @@ const {chromium}=require('playwright');const fs=require('fs');const path=require
 const ROOT=path.resolve(__dirname,'..');const OUT=path.join(ROOT,'assets/gen');
 /* Dreh-Sprite: 60 Bilder à 400×500 im Raster (10 Spalten × 6 Zeilen = 4000×3000 px).
    Raster statt einer langen Reihe, weil iOS-Safari sehr breite Bilder schlecht verarbeitet. */
-const FR=60,COLS=10,SW=400,SH=500;
+const FR=120,PER=60,COLS=10,SW=400,SH=500;
 const slug=s=>{s=s.toLowerCase();for(const [a,b] of [["ä","ae"],["ö","oe"],["ü","ue"],["ß","ss"],["+"," plus "],["&"," und "]])s=s.split(a).join(b);return s.replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"")};
 (async()=>{
   for(const d of ['p','s','c'])fs.mkdirSync(path.join(OUT,d),{recursive:true});
@@ -23,18 +23,29 @@ const slug=s=>{s=s.toLowerCase();for(const [a,b] of [["ä","ae"],["ö","oe"],["�
   const groups=await pg.evaluate(()=>TK.DATA.groups.map(g=>({id:g.id,icon:g.icon,sect:g.sect,n:g.products.map(p=>p.n)})));
   const gl=await pg.evaluate(()=>!!(window.TK3D&&TK3D.supported));
   if(!gl)console.log('Achtung: kein WebGL, Handys bekommen nur 2D-Zeichnungen');
+  /* Zwischenspeicher: Handys, deren Design-Datenblatt (data.d3) und 3D-Renderer sich nicht geändert haben,
+     werden nicht neu gerendert (spart im Tageslauf rund 45 Minuten). Neu rendern erzwingen: node tools/visuals.js --alle */
+  let old={products:{}};try{old=JSON.parse(fs.readFileSync(path.join(OUT,'manifest.json'),'utf8'))}catch(_){}
+  const FORCE=process.argv.includes('--alle');
+  const m3=html.indexOf('/* ==== 30-p3d.js ==== */'),e3=html.indexOf('/* ====',m3+10);
+  const rh=crypto.createHash('sha1').update(html.slice(m3,e3)+JSON.stringify([FR,PER,COLS,SW,SH,2])).digest('hex').slice(0,10);
+  const d3=await pg.evaluate(()=>{const o={};for(const g of TK.DATA.groups)if(g.icon==='phone')for(const p of g.products)o[p.n]=JSON.stringify([(TK.DATA.d3||{})[p.n]||null,(p.sp||{})['Farben']||'',p.var||null]);return o});
+  let reused=0;
   const man={products:{},sections:{}};const wr=(rel,buf)=>{fs.writeFileSync(path.join(OUT,rel),buf);return 'gen/'+rel};
   const b64=s=>Buffer.from(s.split(',')[1],'base64');
   for(const g of groups){
     for(let i=0;i<g.n.length;i++){
       const key=g.id+'|'+g.n[i];const base=g.id+'-'+slug(g.n[i]);
       if(g.icon==='phone'&&gl){
-        const r=await pg.evaluate(async([gid,i,FR,COLS,SW,SH])=>{const g=TK.GR[gid];
+        const h=rh+'-'+crypto.createHash('sha1').update(d3[g.n[i]]||'').digest('hex').slice(0,10);const o=old.products[key];
+        if(!FORCE&&o&&o.h===h&&[o.img].concat(o.spin||[]).every(f=>fs.existsSync(path.join(ROOT,'assets',f)))){man.products[key]=o;reused++;continue}
+        /* Jedes Bild doppelt so groß rendern und verkleinern (Kantenglättung), damit Kanten und Linsen sauber aussehen */
+        const r=await pg.evaluate(async([gid,i,FR,PER,COLS,SW,SH])=>{const g=TK.GR[gid];
           const st=await TK3D.renderStill(g,i,0,{width:640,height:800,dark:false,scale:.8});
-          const sp=document.createElement('canvas');sp.width=SW*COLS;sp.height=SH*Math.ceil(FR/COLS);const x=sp.getContext('2d');
-          await TK3D.turntable(g,i,0,{frames:FR,width:SW,height:SH,dark:false,scale:.8},(c,k)=>{x.drawImage(c,(k%COLS)*SW,Math.floor(k/COLS)*SH)});
-          return {still:st.toDataURL('image/webp',.86),spin:sp.toDataURL('image/webp',.8)}},[g.id,i,FR,COLS,SW,SH]);
-        man.products[key]={img:wr('p/'+base+'.webp',b64(r.still)),spin:wr('p/'+base+'-3d.webp',b64(r.spin)),frames:FR,cols:COLS,w:SW,h:SH,kind:'3d'};
+          const R=Math.ceil(PER/COLS),sheets=[];for(let k=0;k<FR/PER;k++){const c=document.createElement('canvas');c.width=SW*COLS;c.height=SH*R;const x=c.getContext('2d');x.imageSmoothingQuality='high';sheets.push(x)}
+          await TK3D.turntable(g,i,0,{frames:FR,width:SW*2,height:SH*2,dark:false,scale:.8},(c,k)=>{const x=sheets[Math.floor(k/PER)],j=k%PER;x.drawImage(c,(j%COLS)*SW,Math.floor(j/COLS)*SH,SW,SH)});
+          return {still:st.toDataURL('image/webp',.86),spin:sheets.map(x=>x.canvas.toDataURL('image/webp',.8))}},[g.id,i,FR,PER,COLS,SW,SH]);
+        man.products[key]={img:wr('p/'+base+'.webp',b64(r.still)),spin:r.spin.map((d,k)=>wr('p/'+base+'-3d'+(k?'-'+(k+1):'')+'.webp',b64(d))),frames:FR,per:PER,cols:COLS,w:SW,h:SH,kind:'3d',h};
       }else{
         /* SVG-Zeichnung; Verweise auf gemeinsame Verläufe (url(#…)) werden als eigene <defs> mitgenommen */
         const s=await pg.evaluate(([gid,i])=>{let s=__TKX.art(TK.GR[gid],i,400);if(!s.startsWith('<svg'))return s;
@@ -62,5 +73,5 @@ const slug=s=>{s=s.toLowerCase();for(const [a,b] of [["ä","ae"],["ö","oe"],["�
   await pg.evaluate(()=>{const h=document.getElementById('__shot');if(h)h.remove()});
   man.source=crypto.createHash('sha1').update(html).digest('hex').slice(0,12);
   fs.writeFileSync(path.join(OUT,'manifest.json'),JSON.stringify(man,null,0));
-  console.log('\nfertig:',Object.keys(man.products).length,'Geräte,',Object.keys(man.sections).length,'Kategorie-Bilder');
+  console.log('\nfertig:',Object.keys(man.products).length,'Geräte ('+reused+' Handys unverändert übernommen),',Object.keys(man.sections).length,'Kategorie-Bilder');
   await b.close()})();

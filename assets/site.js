@@ -9,25 +9,26 @@ var $=function(s,r){return (r||document).querySelector(s)},$$=function(s,r){retu
    zwei drawImage-Aufrufe, Zwischenwinkel werden aus zwei Nachbarbildern überblendet,
    und nach dem Loslassen dreht das Modell mit Schwung aus. */
 function Spin(el){
-  var N=+el.dataset.frames||30,C=+el.dataset.cols||N,R=Math.ceil(N/C),src=el.dataset.sprite,
-      cv=document.createElement("canvas"),cx=cv.getContext("2d"),im=null,loaded=false,loading=false,waits=[],
+  var N=+el.dataset.frames||30,P=+el.dataset.per||N,C=+el.dataset.cols||P,R=Math.ceil(P/C),srcs=el.dataset.sprite.split(" "),
+      cv=document.createElement("canvas"),cx=cv.getContext("2d"),ims=[],loaded=false,loading=false,waits=[],
       pos=0,shown=-1,raf=0,auto=false,tA=null,vel=0,lastT=0,
       down=false,x0=0,p0=0,moved=false,hx=[];
   cv.className="sp";cv.setAttribute("aria-hidden","true");el.appendChild(cv);
   function fit(){var d=Math.min(window.devicePixelRatio||1,2),w=Math.round((el.clientWidth||300)*d),h=Math.round((el.clientHeight||375)*d);
     if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;shown=-1}}
-  function draw(){if(!loaded)return;var p=((pos%N)+N)%N;if(Math.abs(p-shown)<.004)return;shown=p;
-    var fw=im.naturalWidth/C,fh=im.naturalHeight/R,W=cv.width,H=cv.height,s=Math.min(W/fw,H/fh),dw=fw*s,dh=fh*s,dx=(W-dw)/2,dy=(H-dh)/2,
-        k=Math.floor(p),t=p-k,k2=(k+1)%N;
-    cx.clearRect(0,0,W,H);cx.globalAlpha=1;
-    cx.drawImage(im,(k%C)*fw,Math.floor(k/C)*fh,fw,fh,dx,dy,dw,dh);
-    if(t>.02){cx.globalAlpha=t;cx.drawImage(im,(k2%C)*fw,Math.floor(k2/C)*fh,fw,fh,dx,dy,dw,dh);cx.globalAlpha=1}
+  /* Immer genau ein ganzes Bild zeichnen (nächstliegender Winkel). Kein Überblenden: das gab beim
+     langsamen Ziehen Doppelkanten. Mit 120 Bildern (3° Abstand) wirkt das Drehen trotzdem flüssig. */
+  function draw(){if(!loaded)return;var k=Math.round(((pos%N)+N)%N)%N;if(k===shown)return;shown=k;
+    var im=ims[Math.floor(k/P)]||ims[0],j=k%P,fw=im.naturalWidth/C,fh=im.naturalHeight/R,W=cv.width,H=cv.height,s=Math.min(W/fw,H/fh),dw=fw*s,dh=fh*s,dx=(W-dw)/2,dy=(H-dh)/2;
+    cx.clearRect(0,0,W,H);cx.imageSmoothingQuality="high";
+    cx.drawImage(im,(j%C)*fw,Math.floor(j/C)*fh,fw,fh,dx,dy,dw,dh);
     el.classList.add("live")}
   function flush(){var w=waits;waits=[];w.forEach(function(f){f()})}
   function load(cb){if(cb)waits.push(cb);if(loaded){flush();return}if(loading)return;loading=true;
-    var i=new Image();i.decoding="async";
-    var ok=function(){im=i;loaded=true;fit();flush()};
-    i.onload=function(){if(i.decode)i.decode().then(ok,ok);else ok()};i.src=src}
+    var left=srcs.length;
+    srcs.forEach(function(u,n){var i=new Image();i.decoding="async";
+      var ok=function(){ims[n]=i;if(--left===0){loaded=true;fit();flush()}};
+      i.onload=function(){if(i.decode)i.decode().then(ok,ok);else ok()};i.onerror=ok;i.src=u})}
   function kick(){if(!raf)raf=requestAnimationFrame(tick)}
   /* ein Takt pro Bildschirm-Frame: Schwung abbremsen und zeichnen */
   function tick(t){raf=0;var dt=lastT?Math.min(50,t-lastT):16;lastT=t;
@@ -51,7 +52,7 @@ function Spin(el){
     kick()}
   el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);el.addEventListener("lostpointercapture",up);
   el.addEventListener("click",function(e){if(moved){e.preventDefault();e.stopPropagation()}},true);
-  el.addEventListener("keydown",function(e){if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();stopAuto();load(function(){vel=0;pos=Math.round(pos)+(e.key==="ArrowLeft"?1:-1);draw()})}});
+  el.addEventListener("keydown",function(e){if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();stopAuto();load(function(){vel=0;pos=Math.round(pos)+(e.key==="ArrowLeft"?2:-2);draw()})}});
   window.addEventListener("resize",function(){if(loaded){fit();draw()}},{passive:true});
   /* Sprite schon kurz vor dem Sichtbarwerden laden, beim Sichtbarwerden einmal drehen */
   if("IntersectionObserver" in window){

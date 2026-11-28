@@ -31,14 +31,14 @@ Nach jedem Push auf `main` baut GitHub die Seite automatisch und veröffentlicht
 1. Neue Original-HTML als `src/original.html` speichern.
 2. Daten herausziehen: Zeile mit `<script type="application/json" id="ranking-data">` als `src/data.json` speichern.
 3. Wertungen neu berechnen: `node tools/scores.js $PWD/src/original.html $PWD/src/scores.json` (braucht Playwright).
-4. Bilder neu erzeugen: `node tools/visuals.js` (braucht Playwright, dauert ein paar Minuten). Das legt `assets/gen/` neu an und muss mit committet werden.
+4. Bilder neu erzeugen: `node tools/visuals.js` (braucht Playwright). Handys, deren Design-Datenblatt (`d3`) und 3D-Renderer gleich geblieben sind, werden übernommen, das dauert dann nur ein paar Minuten. Alles neu rendern (rund 50 Minuten): `node tools/visuals.js --alle`. Das legt `assets/gen/` neu an und muss mit committet werden.
 5. `python3 tools/build.py`
 
 ## Gerätebilder (`assets/gen/`)
 
 `tools/visuals.js` öffnet `src/original.html` in Chromium und nutzt deren eigene Zeichnungen:
 
-- **Handys**: Standbild (`p/<gruppe>-<name>.webp`) und Dreh-Sprite mit 30 Bildern (`p/<gruppe>-<name>-3d.webp`) aus dem WebGL-3D-Renderer (`window.TK3D`). Auf der Geräteseite lässt sich das Modell mit Maus oder Finger drehen.
+- **Handys**: Standbild (`p/<gruppe>-<name>.webp`) und Dreh-Sprites mit 120 Bildern (3° Abstand, doppelt groß gerendert und verkleinert), verteilt auf `p/<gruppe>-<name>-3d.webp` und `-3d-2.webp` aus dem WebGL-3D-Renderer (`window.TK3D`). Auf der Geräteseite lässt sich das Modell mit Maus oder Finger drehen.
 - **alle anderen Geräte**: SVG-Zeichnung aus der Funktion `art()` (`p/<gruppe>-<name>.svg`).
 - **Kategorien**: Titelbild aus `window.TKArt` (`s/<bereich>.webp`).
 - `manifest.json` verknüpft „Gruppen-ID|Gerätename“ mit den Dateien. `build.py` liest nur dieses Manifest. Fehlt ein Gerät darin (z. B. neu hinzugekommen, Bilder noch nicht erzeugt), zeigt die Seite einen neutralen Platzhalter statt abzubrechen.
