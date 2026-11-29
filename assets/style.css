@@ -151,6 +151,11 @@ h3{font-size:18px;letter-spacing:-.01em;margin:0}
 .pc b{font-size:16px;line-height:1.3;letter-spacing:-.01em;padding:0 4px;min-height:2.6em}
 .pc .row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 4px}
 .pc .pr{font-size:14px;color:var(--ink-2)}
+.pc .psub{display:grid;gap:3px;padding:0 4px;font-size:12.5px;color:var(--muted)}
+.pc .psub span{display:flex;justify-content:space-between;gap:8px;min-width:0}
+.pc .psub em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc .psub b{font-size:12.5px;min-height:0;padding:0;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.pc .psub b.v1{color:var(--s1)}.pc .psub b.v4{color:var(--s4)}
 .pc .pr small{display:block;color:var(--muted);font-size:12px}
 @media (max-width:480px){.pc{padding:8px 8px 12px}.pc b{font-size:14.5px}.pc .medal{left:14px;top:14px;width:26px;height:26px;font-size:12px}.pc .sc.sm{min-width:38px;height:38px;font-size:16px}}
 
@@ -201,7 +206,7 @@ h3{font-size:18px;letter-spacing:-.01em;margin:0}
 .tools label{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
 .tools select{font:inherit;font-size:14px;height:38px;border-radius:10px;border:1px solid var(--line-2);background:#fff;padding:0 10px;color:var(--ink)}
 .rl{display:grid;gap:10px;list-style:none;margin:0;padding:0}
-.rr>a{display:grid;grid-template-columns:44px 76px minmax(0,1fr) minmax(0,240px) 110px 58px;gap:16px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 16px 10px 10px;color:var(--ink);transition:border-color .15s,box-shadow .15s}
+.rr>a{display:grid;grid-template-columns:44px 76px minmax(0,1fr) 110px 58px;gap:16px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 16px 10px 10px;color:var(--ink);transition:border-color .15s,box-shadow .15s}
 .rr>a:hover{border-color:var(--line-2);box-shadow:var(--shadow-2);color:var(--ink)}
 .rr .rk{font-weight:800;font-size:17px;color:var(--muted);text-align:center}
 .rr .ph{aspect-ratio:1;border-radius:10px}
@@ -213,7 +218,18 @@ h3{font-size:18px;letter-spacing:-.01em;margin:0}
 .rr .pr{text-align:right;font-size:15px;font-weight:600}
 .rr .pr small{display:block;font-weight:400;color:var(--muted);font-size:12px}
 .rr[hidden]{display:none}
-@media (max-width:900px){.rr>a{grid-template-columns:34px 64px minmax(0,1fr) 92px 52px;gap:12px}.rr .mini{display:none}}
+/* Teilwertungen in der Rangliste (alle Kategorien, Punkte von 10) */
+.rr .subs{grid-column:3/-1;display:grid;grid-template-columns:repeat(var(--n,5),minmax(0,1fr));gap:4px 14px;margin-top:-6px;padding-top:8px;border-top:1px solid var(--line)}
+.rr .sub{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;align-items:baseline;font-size:12px;color:var(--muted);min-width:0}
+.rr .sub em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rr .sub b{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;font-size:13px}
+.rr .sub .bar{grid-column:1/-1}
+.rr .sub b.v1{color:var(--s1)}.rr .sub b.v4{color:var(--s4)}
+@media (max-width:560px){.rr .subs{grid-column:1/-1;grid-row:3;display:flex;flex-wrap:wrap;gap:6px;margin-top:2px;padding-top:8px}
+.rr .sub{display:inline-flex;gap:5px;background:var(--soft);border-radius:8px;padding:4px 8px;font-size:12px}
+.rr .sub b{font-size:12px}.rr .sub .bar{display:none}}
+
+@media (max-width:900px){.rr>a{grid-template-columns:34px 64px minmax(0,1fr) 92px 52px;gap:12px}}
 @media (max-width:560px){.rr>a{grid-template-columns:28px 56px minmax(0,1fr) 46px;gap:10px;padding:8px 10px 8px 6px}.rr .pr{grid-column:3;grid-row:2;text-align:left;font-size:14px;margin-top:-6px}.rr .pr small{display:inline;margin-left:6px}.rr .sc{grid-column:4;grid-row:1/span 2}.rr .rk{grid-row:1/span 2;font-size:15px}.rr .ph{grid-row:1/span 2}.rr .nm small{white-space:normal;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical}}
 .empty{padding:18px;color:var(--muted);text-align:center;background:var(--soft);border-radius:14px}
 .bar{display:block;height:6px;border-radius:4px;background:var(--soft-2);overflow:hidden}.bar u{display:block;height:100%;border-radius:4px}

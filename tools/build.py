@@ -98,7 +98,7 @@ def spinner(g, p, lazy=False, loop=False):
     if v["kind"] != "3d":
         return f'<img src="/assets/{v["img"]}" width="400" height="400" alt="Zeichnung {e(p["_full"])}">'
     ld = ' loading="lazy"' if lazy else ' fetchpriority="high"'
-    return (f'<div class="spin" data-sprite="/assets/{v["spin"]}" data-frames="{v["frames"]}" data-cols="{v.get("cols", v["frames"])}"{" data-loop=\"1\"" if loop else ""} tabindex="0" role="img" '
+    return (f'<div class="spin" data-sprite="{" ".join("/assets/" + x for x in (v["spin"] if isinstance(v["spin"], list) else [v["spin"]]))}" data-frames="{v["frames"]}" data-per="{v.get("per", v["frames"])}" data-cols="{v.get("cols", v["frames"])}"{" data-loop=\"1\"" if loop else ""} tabindex="0" role="img" '
             f'aria-label="3D-Modell {e(p["_full"])}, zum Drehen ziehen oder Pfeiltasten nutzen"><img src="/assets/{v["img"]}" width="640" height="800" alt=""{ld}></div>')
 
 DRAG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/></svg>'
@@ -147,7 +147,7 @@ def medal(r):
     return f'<span class="medal m{r}">{r}</span>' if r <= 3 else f'<span class="medal">{r}</span>'
 
 # ---------- Layout ----------
-CSS_V = "3"
+CSS_V = "4"
 ICON_SEARCH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>'
 
 def page(path, title, desc, body, crumbs=None, jsonld=None, noindex=False, sect=None, back=None, after="", img=None):
@@ -208,7 +208,14 @@ def back_link(url, label):
 def product_card(g, p, cat=False, rank=True, first=False):
     return (f'<a class="pc{" first" if first else ""}" href="{p["_url"]}">{medal(p["_rank"]) if rank else ""}{pic(g, p)}'
             + (f'<span class="cat">{e(gtitle(g))}</span>' if cat else "")
-            + f'<b>{e(p["_full"])}</b><span class="row"><span class="pr">{price_line(p)}</span>{sc(p)}</span></a>')
+            + f'<b>{e(p["_full"])}</b>{sub_list(g, p)}<span class="row"><span class="pr">{price_line(p)}</span>{sc(p)}</span></a>')
+
+def sub_list(g, p):
+    """Teilwertungen als kurze Liste (Punkte von 10), für Karten."""
+    cats = g.get("_cats") or []
+    if not cats or not p.get("_ca"): return ""
+    return ('<span class="psub" aria-label="Teilwertungen von 10">'
+            + "".join(f'<span><em>{e(c)}</em><b class="v{tier(p["_ca"][ci] * 10)}">{num(p["_ca"][ci])}</b></span>' for ci, c in enumerate(cats)) + '</span>')
 
 def sec_art(sid, cls="art"):
     src = VIS["sections"].get(sid)
@@ -230,12 +237,12 @@ def build_group(g):
     prices = sorted(p["mp"] for p in order if p.get("mp"))
     rows = []
     for p in order:
-        mini = "".join(f'<div><span>{e(cats[ci])}</span>{bar(p["_ca"][ci])}</div>' for ci in wi)
+        mini = "".join(f'<span class="sub"><em>{e(cats[ci])}</em><b class="v{tier(p["_ca"][ci] * 10)}">{num(p["_ca"][ci])}</b>{bar(p["_ca"][ci])}</span>' for ci in range(len(cats)))
         mp = p.get("mp")
         val = f'{p["_tot"] / mp * 100:.3f}' if mp else "0"
         rows.append(f'<li class="rr" data-r="{p["_rank"]}" data-p="{mp or ""}" data-v="{val}"><a href="{p["_url"]}"><span class="rk">{p["_rank"]}</span>{pic(g, p)}'
                     f'<span class="nm"><b>{e(p["_full"])}</b><small>{e(p.get("s",""))}{(" · " + str(p["y"])) if p.get("y") else ""}</small></span>'
-                    f'<span class="mini">{mini}</span><span class="pr">{eur(mp) if mp else "–"}<small>{"ca. Marktpreis" if mp else "nicht im Handel"}</small></span>{sc(p, False)}</a></li>')
+                    f'<span class="pr">{eur(mp) if mp else "–"}<small>{"ca. Marktpreis" if mp else "nicht im Handel"}</small></span>{sc(p, False)}<span class="subs" style="--n:{len(cats)}" aria-label="Teilwertungen von 10">{mini}</span></a></li>')
     # Preis-Filter: sinnvolle Stufen aus den vorhandenen Preisen
     steps = []
     if len(prices) >= 5:
