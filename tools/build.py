@@ -560,6 +560,14 @@ def main():
     # Interaktive Original-Seite als /app/
     app = open(os.path.join(ROOT, "src/original.html"), encoding="utf-8").read()
     app = app.replace('<meta charset=utf8>', f'<meta charset=utf8><meta name="robots" content="noindex"><link rel="canonical" href="{DOMAIN}/">', 1)
+    # Leiste zurück zur Website (die Original-Seite selbst hat keine Links nach außen)
+    back = ('<style>.tkw-back{display:flex;align-items:center;gap:4px;min-height:44px;padding:0 max(12px,env(safe-area-inset-left,0px));'
+            'background:#f5f5f7;border-bottom:1px solid #e5e5ea;font:600 15px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;box-sizing:border-box}'
+            '.tkw-back a{display:inline-flex;align-items:center;min-height:44px;padding:0 10px;color:#0066cc;text-decoration:none;white-space:nowrap}'
+            '.tkw-back a+a{margin-left:auto;font-weight:500}'
+            '@media (prefers-color-scheme:dark){.tkw-back{background:#1c1c1e;border-color:#38383a}.tkw-back a{color:#4da3ff}}</style>'
+            '<nav class="tkw-back" aria-label="Website"><a href="/">← Technik Kompass</a><a href="/#kategorien">Ranglisten</a></nav>')
+    app = app.replace('<body>', '<body>' + back, 1)
     os.makedirs(os.path.join(DIST, "app"))
     open(os.path.join(DIST, "app/index.html"), "w", encoding="utf-8").write(app)
     build_home()
