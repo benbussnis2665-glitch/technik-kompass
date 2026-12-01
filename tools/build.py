@@ -221,6 +221,12 @@ def sec_art(sid, cls="art"):
     src = VIS["sections"].get(sid)
     return f'<div class="{cls}"><img src="/assets/{src}" width="960" height="600" alt=""></div>' if src else ""
 
+def group_art(g, cls="art"):
+    """Eigenes Titelbild einer Rangliste (assets/art/<gruppe>.svg), sonst das Bild des Bereichs."""
+    if os.path.isfile(os.path.join(ROOT, "assets", "art", g["id"] + ".svg")):
+        return f'<div class="{cls}"><img src="/assets/art/{g["id"]}.svg" width="960" height="600" alt=""></div>'
+    return sec_art(g["sect"], cls)
+
 # ---------- Rangliste ----------
 def build_group(g):
     s = SECT[g["sect"]]
@@ -279,7 +285,7 @@ def build_group(g):
     w = top[0]
     jump = '<a href="#top3">Top 3</a><a href="#rangliste">Rangliste</a>' + ('<a href="#wofuer">Am besten für</a>' if uses else '') + ('<a href="#vergleiche">Vergleiche</a>' if duels else '') + '<a href="#methode">So wird gewertet</a>'
     body = f"""<div class="wrap"><header class="phead"><div><p class="kicker">{e(s['n'])} · Rangliste {YEAR}</p><h1>{e(h1)}</h1><p class="lead">{e(lead)}</p>
-<div class="facts"><span>{len(order)} Geräte</span><span>{len(cats)} Kategorien</span>{f'<span>{eur(prices[0])} bis {eur(prices[-1])}</span>' if prices else ''}<span>Stand {e(CFG['updated'])}</span></div></div>{sec_art(g['sect'])}</header></div>
+<div class="facts"><span>{len(order)} Geräte</span><span>{len(cats)} Kategorien</span>{f'<span>{eur(prices[0])} bis {eur(prices[-1])}</span>' if prices else ''}<span>Stand {e(CFG['updated'])}</span></div></div>{group_art(g)}</header></div>
 <nav class="jump" aria-label="Abschnitte"><div class="wrap jump-in">{jump}</div></nav>
 <section class="sec wrap" id="top3"><div class="sec-h"><div><h2>Die Top 3</h2><p>Die drei Geräte mit den meisten Punkten.</p></div></div>
 <div class="podium">{''.join(product_card(g, p, first=(i == 0)) for i, p in enumerate(top))}</div>
