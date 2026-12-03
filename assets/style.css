@@ -63,10 +63,10 @@ nav.cats{border-top:1px solid var(--line)}
 
 /* ---------- Grundbausteine ---------- */
 main{padding-bottom:48px}
-.crumbs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13.5px;color:var(--muted);padding:18px 0 0}
-.crumbs a{color:var(--muted)}.crumbs a:hover{color:var(--brand)}
+.crumbs{display:flex;flex-wrap:wrap;gap:0 6px;align-items:center;font-size:13.5px;color:var(--muted);padding:12px 0 0}
+.crumbs a{color:var(--muted);display:inline-flex;align-items:center;min-height:32px;padding:0 2px}.crumbs a:hover{color:var(--brand)}
 .crumbs .sep{opacity:.5}
-.back{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--ink-2);margin-top:14px}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:32px;font-size:14px;font-weight:600;color:var(--ink-2);margin-top:14px}
 h1{font-size:clamp(30px,4.6vw,52px);line-height:1.06;letter-spacing:-.035em;font-weight:750;margin:0;text-wrap:balance}
 h2{font-size:clamp(22px,2.6vw,30px);line-height:1.15;letter-spacing:-.025em;font-weight:700;margin:0;text-wrap:balance}
 h3{font-size:18px;letter-spacing:-.01em;margin:0}
