@@ -147,7 +147,7 @@ def medal(r):
     return f'<span class="medal m{r}">{r}</span>' if r <= 3 else f'<span class="medal">{r}</span>'
 
 # ---------- Layout ----------
-CSS_V = "4"
+CSS_V = "5"
 ICON_SEARCH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>'
 
 def page(path, title, desc, body, crumbs=None, jsonld=None, noindex=False, sect=None, back=None, after="", img=None):
@@ -460,6 +460,28 @@ def build_section(s):
          crumbs=[("Start", "/"), (s["n"], f"/{s['id']}/")], sect=s["id"],
          img=("/assets/" + VIS["sections"][s["id"]]) if s["id"] in VIS["sections"] else None)
 
+NEWS_ST = {"neu": "Neu", "bald": "Bald", "geruecht": "Gerücht"}
+
+
+def news_calendar():
+    """News als Monatskalender: Daten als JSON, site.js zeichnet den Kalender. Ohne JS bleibt eine Liste."""
+    items = []
+    for n in DATA.get("news", []):
+        if not n.get("t"): continue
+        url = ""
+        g = GBYID.get(n.get("g") or "")
+        if g:
+            pm = next((p for p in g["products"] if n.get("p") and n["p"] in (p["n"], p["_full"])), None)
+            url = pm["_url"] if pm else g["_url"]
+        items.append({k: v for k, v in {"d": n.get("d"), "w": n.get("w"), "st": n.get("st") or "neu", "cat": n.get("cat"), "t": n["t"],
+                                         "s": n.get("s"), "tag": n.get("tag"), "u": url, "l": (n.get("links") or [])[:2]}.items() if v})
+    if not items: return ""
+    dated = sorted((x for x in items if x.get("d")), key=lambda x: x["d"], reverse=True)
+    js = json.dumps(items, ensure_ascii=False).replace("</", "<\\/")
+    fb = "".join(f'<article class="nx"><span class="m"><em>{e(NEWS_ST.get(n["st"], "News"))}</em>{e(n["d"])} · {e(n.get("cat",""))}</span><b>{e(n["t"])}</b></article>' for n in dated[:4])
+    return f'<div class="ncal" data-ncal><script type="application/json">{js}</script><div class="news" data-ncal-fb>{fb}</div></div>'
+
+
 def build_home():
     total = sum(len(g["products"]) for g in GROUPS)
     tiles = "".join(
@@ -471,10 +493,7 @@ def build_home():
         if g: picks.append(product_card(g, g["_order"][0], cat=True, rank=False))
     hg = GBYID["handys"]; hp = hg["_order"][0]
     ng, nl = note_of(hp["_tot"])
-    news = sorted(DATA.get("news", []), key=lambda n: (n.get("d") or "")[::-1], reverse=True)
-    news = [n for n in DATA.get("news", []) if n.get("t")][:4]
-    nh = "".join(f'<article class="nx"><span class="m"><em>{e(n.get("st","News").capitalize())}</em>{e(n.get("d",""))} · {e(n.get("cat",""))}</span><b>{e(n["t"])}</b>'
-                 f'{("<p>" + e(n["s"][:180]) + ("…" if len(n["s"]) > 180 else "") + "</p>") if n.get("s") else ""}</article>' for n in news)
+    nh = news_calendar()
     body = f"""<section class="hero-home"><div class="wrap hh"><div><p class="kicker">Unabhängige Ranglisten {YEAR}</p>
 <h1>Finde das Gerät, das <em>wirklich</em> zu dir passt.</h1>
 <p class="lead">{total} Handys, Kopfhörer, Laptops, Fernseher und mehr, bewertet nach einer festen Formel aus Messwerten und Tests. Nicht nach Bauchgefühl und nicht nach Provision.</p>
@@ -487,7 +506,7 @@ def build_home():
 <div class="step"><i>1</i><h3>Feste Formel</h3><p>Jede Rangliste hat feste Kategorien und Gewichte. Messwerte werden immer gleich in Punkte umgerechnet.</p></div>
 <div class="step"><i>2</i><h3>Echte Tests</h3><p>Grundlage sind Labormessungen und Testberichte, mit Quellen bei jedem Gerät.</p></div>
 <div class="step"><i>3</i><h3>Deine Wahl</h3><p>Im Berater stellst du ein, was dir wichtig ist, und bekommst deine eigene Rangliste.</p></div></div></section>
-{('<section class="sec wrap"><div class="sec-h"><div><h2>Neu in der Technik-Welt</h2><p>Was gerade vorgestellt wurde und bald in die Ranglisten kommt.</p></div></div><div class="news">' + nh + '</div></section>') if nh else ''}
+{('<section class="sec wrap" id="news"><div class="sec-h"><div><h2>News-Kalender</h2><p>Was gerade vorgestellt wurde und was bald kommt. Tippe auf einen Tag für die Details.</p></div><a class="more" href="/app/#news">Alle News</a></div>' + nh + '</section>') if nh else ''}
 <section class="sec wrap"><div class="band"><div><h2>Unsicher, was du brauchst?</h2><p>Beantworte ein paar kurze Fragen und bekomm drei passende Geräte mit Begründung. Dauert etwa zwei Minuten.</p></div><a class="btn" href="/app/#test">Berater starten</a></div></section>
 <div class="wrap">{DISCLOSURE}</div>"""
     page("/", f"{CFG['site_name']}: unabhängige Geräte-Ranglisten {YEAR}",
@@ -537,7 +556,7 @@ def build_legal():
     page("/datenschutz/", f"Datenschutz | {CFG['site_name']}", "Datenschutzerklärung des Technik Kompass.", f"""<div class="wrap prose"><h1>Datenschutzerklärung</h1>
 <p>Kurz gesagt: Diese Seite setzt keine Cookies, nutzt kein Google Analytics und keine Werbe-Tracker. Es gibt keine Anmeldung und kein Kontaktformular.</p>
 <h2>1. Verantwortlicher</h2><p>{e(im['name'])}, {e(im['street'])}, {e(im['city'])}, E-Mail: {e(im['email'])}</p>
-<h2>2. Hosting</h2><p>Die Seite wird bei [GitHub Pages (GitHub Inc., USA) / Cloudflare Pages (Cloudflare Inc., USA)] gehostet. Beim Aufruf verarbeitet der Anbieter technisch notwendige Daten wie IP-Adresse, Datum und Uhrzeit, aufgerufene Seite und Browser-Typ, um die Seite auszuliefern und vor Angriffen zu schützen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an einer sicheren, funktionierenden Website). Der Anbieter ist unter dem EU-US Data Privacy Framework zertifiziert.</p>
+<h2>2. Hosting</h2><p>Die Seite wird bei GitHub Pages (GitHub Inc., USA) gehostet. Beim Aufruf verarbeitet der Anbieter technisch notwendige Daten wie IP-Adresse, Datum und Uhrzeit, aufgerufene Seite und Browser-Typ, um die Seite auszuliefern und vor Angriffen zu schützen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an einer sicheren, funktionierenden Website). Der Anbieter ist unter dem EU-US Data Privacy Framework zertifiziert.</p>
 <h2>3. Besucherstatistik</h2><p>[Nur falls aktiviert:] Ich nutze Cloudflare Web Analytics. Das Tool setzt keine Cookies und speichert keine IP-Adressen. Es zählt nur, wie oft welche Seite aufgerufen wird. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO.</p>
 <h2>4. Partner-Links</h2><p>Links mit * führen zu Partnerprogrammen wie dem Amazon-Partnerprogramm oder Awin. Erst wenn du einen solchen Link anklickst, setzt der Shop auf seiner eigenen Seite Cookies, um den Kauf zuzuordnen. Dafür ist der jeweilige Shop verantwortlich, Details stehen in dessen Datenschutzerklärung. Auf dieser Seite selbst werden dafür keine Daten erhoben.</p>
 <h2>5. Lokaler Speicher im Berater</h2><p>Der interaktive Berater unter /app/ speichert Einstellungen wie deine Merkliste nur in deinem eigenen Browser (Local Storage). Diese Daten verlassen dein Gerät nicht und lassen sich jederzeit über die Browser-Einstellungen löschen.</p>
