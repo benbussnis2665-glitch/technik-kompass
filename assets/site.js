@@ -101,10 +101,48 @@ $$("[data-rank]").forEach(function(wrap){
   function apply(){var vis=0;
     var s=rows.slice().sort(function(a,b){var pa=+a.dataset.p||1e9,pb=+b.dataset.p||1e9;
       if(by==="price")return pa-pb;if(by==="value")return (+b.dataset.v||0)-(+a.dataset.v||0);return (+a.dataset.r)-(+b.dataset.r)});
-    s.forEach(function(r){var p=+r.dataset.p;var ok=max===Infinity||(p&&p<=max);r.hidden=!ok;if(ok)vis++;list.appendChild(r)});
-    var em=$(".empty",wrap);if(em)em.hidden=vis>0;if(cnt)cnt.textContent=vis+" von "+rows.length}
+    s.forEach(function(r){var p=+r.dataset.p;var ok=max===Infinity||(p&&p<=max);r.hidden=!ok;if(ok)vis++;r.classList.toggle("fold",ok&&small()&&!open&&vis>FOLD);list.appendChild(r)});
+    var em=$(".empty",wrap);if(em)em.hidden=vis>0;if(cnt)cnt.textContent=vis+" von "+rows.length;
+    more.hidden=!small()||vis<=FOLD;more.textContent=open?"Weniger anzeigen":"Alle "+vis+" anzeigen";more.setAttribute("aria-expanded",open)}
+  /* Handy: erst die Top 10, der Rest lässt sich aufklappen */
+  var FOLD=10,open=false,mq=window.matchMedia("(max-width:760px)");function small(){return mq.matches}
+  var more=document.createElement("button");more.type="button";more.className="btn ghost rl-more";more.hidden=true;list.insertAdjacentElement("afterend",more);
+  more.addEventListener("click",function(){open=!open;apply();if(!open){var y=wrap.getBoundingClientRect().top+window.scrollY-120;window.scrollTo({top:y,behavior:RED?"auto":"smooth"})}});
+  if(mq.addEventListener)mq.addEventListener("change",apply);else if(mq.addListener)mq.addListener(apply);
+  apply();
   $$(".seg button",wrap).forEach(function(b){b.addEventListener("click",function(){by=b.dataset.sort;$$(".seg button",wrap).forEach(function(x){x.setAttribute("aria-pressed",x===b)});apply()})});
   var sl=$("select",wrap);if(sl)sl.addEventListener("change",function(){max=sl.value?+sl.value:Infinity;apply()});
+});
+
+/* ---------- News-Kalender (Startseite) ---------- */
+$$("[data-ncal]").forEach(function(box){
+  var ev;try{ev=JSON.parse($("script",box).textContent)}catch(e){return}
+  var ST={neu:"Neu",bald:"Bald",geruecht:"Gerücht"},MON=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+  function esc(t){return String(t==null?"":t).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+  function p2(n){return (n<10?"0":"")+n}
+  var by={},dated=[],undated=[];ev.forEach(function(n){if(n.d){(by[n.d]=by[n.d]||[]).push(n);dated.push(n.d)}else undated.push(n)});dated.sort();
+  var now=new Date(),today=now.getFullYear()+"-"+p2(now.getMonth()+1)+"-"+p2(now.getDate());
+  /* Start: heute, sonst der nächste Termin, sonst der letzte */
+  var sel=by[today]?today:(dated.filter(function(d){return d>=today})[0]||dated[dated.length-1]||null);
+  var ym=sel?sel.slice(0,7):today.slice(0,7),minM=dated.length?dated[0].slice(0,7):ym,maxM=dated.length?dated[dated.length-1].slice(0,7):ym;
+  if(today.slice(0,7)>maxM)maxM=today.slice(0,7);
+  function card(n){var dt=n.d?(+n.d.slice(8))+". "+MON[+n.d.slice(5,7)-1]:(n.w||"");
+    return '<article class="nc-i"><span class="m"><em class="st-'+esc(n.st)+'">'+esc(ST[n.st]||"News")+'</em>'+esc(dt)+(n.cat?' · '+esc(n.cat):'')+'</span><b>'+esc(n.t)+'</b>'+(n.s?'<p>'+esc(n.s)+'</p>':'')+(n.tag?'<p class="tag">'+esc(n.tag)+'</p>':'')+
+      '<span class="lk">'+(n.u?'<a href="'+esc(n.u)+'">Im Kompass ansehen</a>':'')+(n.l||[]).map(function(l){return '<a href="'+esc(l[1])+'" target="_blank" rel="noopener nofollow">'+esc(l[0])+' ↗</a>'}).join("")+'</span></article>'}
+  function draw(){var y=+ym.slice(0,4),m=+ym.slice(5,7)-1,days=new Date(y,m+1,0).getDate(),lead=(new Date(y,m,1).getDay()+6)%7,cells="",cnt=0;
+    for(var k=0;k<lead;k++)cells+='<span class="cd e"></span>';
+    for(var d=1;d<=days;d++){var key=ym+"-"+p2(d),L=by[key]||[];cnt+=L.length;
+      cells+='<button type="button" class="cd'+(L.length?" has":"")+(key===today?" now":"")+(key===sel?" sel":"")+'" data-d="'+key+'"'+(L.length?' aria-label="'+d+'. '+MON[m]+': '+L.length+' Termin'+(L.length>1?'e':'')+'"':' disabled')+'><span>'+d+'</span>'+
+        L.slice(0,2).map(function(n){return '<em class="st-'+esc(n.st)+'">'+esc(n.t.split(/[:–]/)[0].slice(0,28))+'</em>'}).join("")+(L.length>2?'<em class="more">+'+(L.length-2)+'</em>':'')+'</button>'}
+    var list=sel&&by[sel]&&sel.slice(0,7)===ym?by[sel]:null;
+    box.innerHTML='<div class="nc"><div class="nc-cal"><div class="nc-h"><button type="button" class="nc-nav" data-m="-1" aria-label="Voriger Monat"'+(ym<=minM?" disabled":"")+'>‹</button><b>'+MON[m]+' '+y+'</b><span>'+cnt+' Termin'+(cnt===1?'':'e')+'</span><button type="button" class="nc-nav" data-m="1" aria-label="Nächster Monat"'+(ym>=maxM?" disabled":"")+'>›</button></div>'+
+      '<div class="nc-g">'+["Mo","Di","Mi","Do","Fr","Sa","So"].map(function(w){return '<span class="cw">'+w+'</span>'}).join("")+cells+'</div>'+
+      '<p class="nc-leg"><span class="st-neu">Neu</span><span class="st-bald">Bald</span><span class="st-geruecht">Gerücht</span></p></div>'+
+      '<div class="nc-day" aria-live="polite">'+(list?'<h3>'+(+sel.slice(8))+'. '+MON[m]+'</h3>'+list.map(card).join(""):'<p class="muted">Tippe auf einen Tag mit Termin für die Details.</p>')+'</div></div>'+
+      (undated.length?'<details class="box"><summary>Ohne festes Datum ('+undated.length+')</summary><div class="nc-und">'+undated.map(card).join("")+'</div></details>':'');
+    $$("[data-m]",box).forEach(function(b){b.addEventListener("click",function(){var t=new Date(y,m+ +b.dataset.m,1);ym=t.getFullYear()+"-"+p2(t.getMonth()+1);draw()})});
+    $$("[data-d]",box).forEach(function(b){b.addEventListener("click",function(){sel=b.dataset.d;draw();if(window.matchMedia("(max-width:860px)").matches){var c=$(".nc-day",box);if(c)c.scrollIntoView({behavior:RED?"auto":"smooth",block:"nearest"})}})})}
+  draw();
 });
 
 /* ---------- Sprungleiste: aktiven Abschnitt markieren ---------- */
