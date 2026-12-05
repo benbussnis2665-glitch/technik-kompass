@@ -12,6 +12,7 @@ Statische Website aus den Daten des Technik Kompass. Jede Rangliste, jedes Gerä
 | `src/data.json` | Gerätedaten aus der Original-Seite |
 | `src/scores.json` | Wertungen, mit `tools/scores.js` aus der Original-Seite berechnet |
 | `src/original.html` | Die interaktive Original-Seite, läuft unter `/app/` |
+| `src/app-video/` | Dreh-Videos der Top-Handys aus dem Artifact (`assets/video/` dort), landen unter `/app/assets/video/`. Neues Video im Artifact: hier mit ablegen |
 | `assets/gen/` | Gerätebilder, mit `tools/visuals.js` aus der Original-Seite erzeugt (nicht von Hand ändern) |
 | `assets/style.css`, `assets/site.js` | Design und kleine Helfer (3D-Drehen, Suche, Sortieren) |
 | `tools/visuals.js` | Erzeugt `assets/gen/` (braucht Playwright mit Chromium) |
