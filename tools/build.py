@@ -595,6 +595,10 @@ def main():
     app = app.replace('<body>', '<body>' + back, 1)
     os.makedirs(os.path.join(DIST, "app"))
     open(os.path.join(DIST, "app/index.html"), "w", encoding="utf-8").write(app)
+    # Dreh-Videos der Top-Handys (Kopie aus dem Artifact), sonst 404 unter /app/assets/video/
+    vsrc = os.path.join(ROOT, "src/app-video")
+    if os.path.isdir(vsrc):
+        shutil.copytree(vsrc, os.path.join(DIST, "app/assets/video"))
     build_home()
     for s in DATA["sections"]: build_section(s)
     for g in GROUPS:
