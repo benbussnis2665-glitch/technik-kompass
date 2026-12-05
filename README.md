@@ -49,3 +49,9 @@ Nur Änderungen an Gerätedaten (Preise, Teilnoten) brauchen keinen neuen Bilder
 ## Partner-Links einschalten
 
 In `config.json` den Amazon-Tag eintragen (z. B. `technikkompa-21`). Dann bekommt jedes Gerät einen Button „Bei Amazon ansehen*“, und der Werbehinweis erscheint automatisch auf allen Seiten.
+
+- Der Tag steht **nur** in `config.json` (`amazon_tag`). Alle Amazon-Links werden daraus gebaut.
+- Leer, Platzhalter (z. B. `DEIN-TAG-21`) oder falsches Format (nicht `name-21`): `build.py` warnt und lässt alle Amazon-Links weg. So geht nie ein kaputter Tag live.
+- Mit Tag erscheinen automatisch: Button „Bei Amazon ansehen*“ (`rel="sponsored nofollow"`), Werbehinweis unter jeder Liste, Satz „Als Amazon-Partner verdiene ich an qualifizierten Verkäufen.“ im Footer jeder Seite und auf `/werbung/`, Amazon-Abschnitt in der Datenschutzerklärung.
+- Ohne ASIN in `links.json` führt der Link auf die Amazon-Suche mit Tag. Mit ASIN direkt auf die Produktseite.
+- **Keine Preise von Amazon übernehmen** (nicht abtippen, nicht scrapen). Das erlauben die Partnerbedingungen nur über die PA-API. Preise weiter von Vergleichsseiten mit Quelle und Datum.

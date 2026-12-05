@@ -14,6 +14,10 @@ DATA, SCORES, CFG, LINKS, TIKTOK = J("src/data.json"), J("src/scores.json"), J("
 DIST = os.path.join(ROOT, "dist")
 DOMAIN = CFG["domain"].rstrip("/")
 TAG = CFG.get("amazon_tag", "").strip()
+# Partner-Tag steht nur in config.json. Platzhalter oder falsches Format schalten die Links ab statt sie kaputt zu veröffentlichen.
+if TAG and (not re.fullmatch(r"[a-z0-9][a-z0-9-]*-21", TAG) or re.search(r"dein|xxx|platzhalter|beispiel", TAG, re.I)):
+    print(f"WARNUNG: amazon_tag '{TAG}' in config.json ist kein gültiger Amazon.de-Partner-Tag (Form: name-21). Partner-Links bleiben aus.")
+    TAG = ""
 YEAR = 2026
 e = lambda s: html.escape(str(s), quote=True)
 
@@ -122,6 +126,9 @@ def buy_buttons(p, small=False):
     out.append(f'<a class="{cls}{" ghost" if a else ""}" href="{e(idealo_url(p))}" rel="nofollow noopener" target="_blank">Preise vergleichen</a>')
     return '<div class="actions">' + "".join(out) + "</div>"
 
+AMZ_DS = ('<h2>3. Partner-Links und Amazon-Partnerprogramm</h2><p>Links mit * sind Partner-Links. Diese Seite nimmt am Amazon-Partnerprogramm der Amazon Europe Core S.à r.l. teil. Es wurde entwickelt, um Websites zu ermöglichen, durch die Platzierung von Werbeanzeigen und Links zu amazon.de Werbekostenerstattungen zu verdienen. Als Amazon-Partner verdiene ich an qualifizierten Verkäufen.</p>\n<p>Auf dieser Seite selbst setzt das keine Cookies und lädt nichts von Amazon nach. Erst wenn du einen Amazon-Link anklickst, landest du auf amazon.de. Amazon speichert dann auf seiner eigenen Seite, dass du über diesen Link gekommen bist (z. B. mit Cookies), damit ein Kauf zugeordnet werden kann. Ich bekomme von Amazon nur anonyme Berichte (welche Produkte über die Links gekauft wurden), aber nie, wer du bist. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an der Finanzierung der Seite). Verantwortlich für die Verarbeitung auf amazon.de ist Amazon, Details stehen in der <a href="https://www.amazon.de/gp/help/customer/display.html?nodeId=201909010" rel="nofollow noopener" target="_blank">Datenschutzerklärung von Amazon</a>.</p>\n' if TAG else '<h2>3. Partner-Links</h2><p>Links mit * sind Partner-Links. Erst wenn du einen solchen Link anklickst, setzt der Shop auf seiner eigenen Seite Cookies, um den Kauf zuzuordnen. Dafür ist der jeweilige Shop verantwortlich. Auf dieser Seite selbst werden dafür keine Daten erhoben.</p>')
+AMZ_FOOT = " Als Amazon-Partner verdiene ich an qualifizierten Verkäufen." if TAG else ""
+
 DISCLOSURE = ('<p class="disc">* Werbung: Partner-Link. Kaufst du darüber, bekommt der Technik Kompass eine kleine Provision. '
               'Für dich ändert sich am Preis nichts, und die Wertung hängt nie davon ab. '
               + ('Als Amazon-Partner verdiene ich an qualifizierten Verkäufen. ' if TAG else '')
@@ -185,7 +192,7 @@ def page(path, title, desc, body, crumbs=None, jsonld=None, noindex=False, sect=
 <div><h4>Beliebt</h4><a href="/handys/handys/">Beste Handys</a><a href="/kopfhoerer/in-ear/">Beste In-Ear-Kopfhörer</a><a href="/laptops/laptops/">Beste Laptops</a><a href="/tv/tvs/">Beste Fernseher</a></div>
 <div><h4>Werkzeuge</h4><a href="/app/#test">Persönlicher Berater</a><a href="/vergleich/">Vergleiche</a><a href="/methode/">So wird bewertet</a><a href="/tiktok/">Aus den Videos</a></div>
 <div><h4>Rechtliches</h4><a href="/impressum/">Impressum</a><a href="/datenschutz/">Datenschutz</a><a href="/werbung/">Werbung &amp; Partner-Links</a></div>
-</div><div class="foot-b"><span>Preise sind Richtwerte und können sich ändern. Links mit * sind Partner-Links.</span><span>© {YEAR} {e(CFG['site_name'])}</span></div></footer>
+</div><div class="foot-b"><span>Preise sind Richtwerte und können sich ändern. Links mit * sind Partner-Links.{AMZ_FOOT}</span><span>© {YEAR} {e(CFG['site_name'])}</span></div></footer>
 <button class="totop" type="button" aria-label="Nach oben"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
 <script src="/assets/site.js?v={CSS_V}" defer></script>
 </body></html>"""
@@ -557,8 +564,8 @@ def build_legal():
 <p>Kurz gesagt: Diese Seite setzt keine Cookies, nutzt kein Google Analytics und keine Werbe-Tracker. Es gibt keine Anmeldung und kein Kontaktformular.</p>
 <h2>1. Verantwortlicher</h2><p>{e(im['name'])}, {e(im['street'])}, {e(im['city'])}, E-Mail: {e(im['email'])}</p>
 <h2>2. Hosting</h2><p>Die Seite wird bei GitHub Pages (GitHub Inc., USA) gehostet. Beim Aufruf verarbeitet der Anbieter technisch notwendige Daten wie IP-Adresse, Datum und Uhrzeit, aufgerufene Seite und Browser-Typ, um die Seite auszuliefern und vor Angriffen zu schützen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an einer sicheren, funktionierenden Website). Der Anbieter ist unter dem EU-US Data Privacy Framework zertifiziert.</p>
-<h2>3. Besucherstatistik</h2><p>[Nur falls aktiviert:] Ich nutze Cloudflare Web Analytics. Das Tool setzt keine Cookies und speichert keine IP-Adressen. Es zählt nur, wie oft welche Seite aufgerufen wird. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO.</p>
-<h2>4. Partner-Links</h2><p>Links mit * führen zu Partnerprogrammen wie dem Amazon-Partnerprogramm oder Awin. Erst wenn du einen solchen Link anklickst, setzt der Shop auf seiner eigenen Seite Cookies, um den Kauf zuzuordnen. Dafür ist der jeweilige Shop verantwortlich, Details stehen in dessen Datenschutzerklärung. Auf dieser Seite selbst werden dafür keine Daten erhoben.</p>
+{AMZ_DS}<p>Gleiches gilt sinngemäß für andere Partnerprogramme (z. B. Awin), falls Links dazu auftauchen. Die Links „Preise vergleichen“ führen zu idealo und sind keine Partner-Links.</p>
+<h2>4. Keine Besucherstatistik</h2><p>Ich nutze keine Besucherstatistik und keine Tracking-Tools.</p>
 <h2>5. Lokaler Speicher im Berater</h2><p>Der interaktive Berater unter /app/ speichert Einstellungen wie deine Merkliste nur in deinem eigenen Browser (Local Storage). Diese Daten verlassen dein Gerät nicht und lassen sich jederzeit über die Browser-Einstellungen löschen.</p>
 <h2>6. Deine Rechte</h2><p>Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch (Art. 15 bis 21 DSGVO). Schreib dazu einfach an die oben genannte E-Mail-Adresse. Außerdem kannst du dich bei einer Datenschutz-Aufsichtsbehörde beschweren.</p>
 <p class="muted small">Stand: {e(CFG['updated'])}</p></div>""", crumbs=[("Start", "/"), ("Datenschutz", "/datenschutz/")])
