@@ -14,6 +14,8 @@ DATA, SCORES, CFG, LINKS, TIKTOK = J("src/data.json"), J("src/scores.json"), J("
 DIST = os.path.join(ROOT, "dist")
 DOMAIN = CFG["domain"].rstrip("/")
 TAG = CFG.get("amazon_tag", "").strip()
+CF_TOKEN = CFG.get("cf_analytics_token", "").strip()
+CF_BEACON = (f"""<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{{"token": "{html.escape(CF_TOKEN, quote=True)}"}}'></script>\n""" if CF_TOKEN else "")
 YEAR = 2026
 e = lambda s: html.escape(str(s), quote=True)
 
@@ -188,7 +190,7 @@ def page(path, title, desc, body, crumbs=None, jsonld=None, noindex=False, sect=
 </div><div class="foot-b"><span>Preise sind Richtwerte und können sich ändern. Links mit * sind Partner-Links.</span><span>© {YEAR} {e(CFG['site_name'])}</span></div></footer>
 <button class="totop" type="button" aria-label="Nach oben"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
 <script src="/assets/site.js?v={CSS_V}" defer></script>
-</body></html>"""
+{CF_BEACON}</body></html>"""
     out = os.path.join(DIST, path.strip("/"), "index.html") if path != "/404.html" else os.path.join(DIST, "404.html")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     open(out, "w", encoding="utf-8").write(doc)
@@ -557,7 +559,7 @@ def build_legal():
 <p>Kurz gesagt: Diese Seite setzt keine Cookies, nutzt kein Google Analytics und keine Werbe-Tracker. Es gibt keine Anmeldung und kein Kontaktformular.</p>
 <h2>1. Verantwortlicher</h2><p>{e(im['name'])}, {e(im['street'])}, {e(im['city'])}, E-Mail: {e(im['email'])}</p>
 <h2>2. Hosting</h2><p>Die Seite wird bei GitHub Pages (GitHub Inc., USA) gehostet. Beim Aufruf verarbeitet der Anbieter technisch notwendige Daten wie IP-Adresse, Datum und Uhrzeit, aufgerufene Seite und Browser-Typ, um die Seite auszuliefern und vor Angriffen zu schützen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an einer sicheren, funktionierenden Website). Der Anbieter ist unter dem EU-US Data Privacy Framework zertifiziert.</p>
-<h2>3. Besucherstatistik</h2><p>[Nur falls aktiviert:] Ich nutze Cloudflare Web Analytics. Das Tool setzt keine Cookies und speichert keine IP-Adressen. Es zählt nur, wie oft welche Seite aufgerufen wird. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO.</p>
+<h2>3. Besucherstatistik</h2><p>{'Ich nutze Cloudflare Web Analytics (Cloudflare Inc., USA). Beim Seitenaufruf lädt dein Browser ein kleines Skript von Cloudflare, das zählt, welche Seite wie oft aufgerufen wird und wie schnell sie lädt. Das Tool setzt keine Cookies, nutzt keinen Local Storage und erstellt keine Profile; dabei wird technisch deine IP-Adresse an Cloudflare übertragen, aber laut Cloudflare nicht für die Statistik gespeichert. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse, die Seite zu verbessern). Cloudflare ist unter dem EU-US Data Privacy Framework zertifiziert.' if CF_TOKEN else 'Diese Seite nutzt derzeit keine Besucherstatistik.'}</p>
 <h2>4. Partner-Links</h2><p>Links mit * führen zu Partnerprogrammen wie dem Amazon-Partnerprogramm oder Awin. Erst wenn du einen solchen Link anklickst, setzt der Shop auf seiner eigenen Seite Cookies, um den Kauf zuzuordnen. Dafür ist der jeweilige Shop verantwortlich, Details stehen in dessen Datenschutzerklärung. Auf dieser Seite selbst werden dafür keine Daten erhoben.</p>
 <h2>5. Lokaler Speicher im Berater</h2><p>Der interaktive Berater unter /app/ speichert Einstellungen wie deine Merkliste nur in deinem eigenen Browser (Local Storage). Diese Daten verlassen dein Gerät nicht und lassen sich jederzeit über die Browser-Einstellungen löschen.</p>
 <h2>6. Deine Rechte</h2><p>Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch (Art. 15 bis 21 DSGVO). Schreib dazu einfach an die oben genannte E-Mail-Adresse. Außerdem kannst du dich bei einer Datenschutz-Aufsichtsbehörde beschweren.</p>
@@ -593,6 +595,8 @@ def main():
             '@media (prefers-color-scheme:dark){.tkw-back{background:#1c1c1e;border-color:#38383a}.tkw-back a{color:#4da3ff}}</style>'
             '<nav class="tkw-back" aria-label="Website"><a href="/">← Technik Kompass</a><a href="/#kategorien">Ranglisten</a></nav>')
     app = app.replace('<body>', '<body>' + back, 1)
+    if CF_BEACON:
+        app = app.replace('</body>', CF_BEACON + '</body>', 1)
     os.makedirs(os.path.join(DIST, "app"))
     open(os.path.join(DIST, "app/index.html"), "w", encoding="utf-8").write(app)
     # Dreh-Videos der Top-Handys (Kopie aus dem Artifact), sonst 404 unter /app/assets/video/
