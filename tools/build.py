@@ -596,7 +596,7 @@ def main():
             '<nav class="tkw-back" aria-label="Website"><a href="/">← Technik Kompass</a><a href="/#kategorien">Ranglisten</a></nav>')
     app = app.replace('<body>', '<body>' + back, 1)
     if CF_BEACON:
-        app = app.replace('</body>', CF_BEACON + '</body>', 1)
+        i = app.rfind('</body>'); app = app[:i] + CF_BEACON + app[i:]
     os.makedirs(os.path.join(DIST, "app"))
     open(os.path.join(DIST, "app/index.html"), "w", encoding="utf-8").write(app)
     # Dreh-Videos der Top-Handys (Kopie aus dem Artifact), sonst 404 unter /app/assets/video/
