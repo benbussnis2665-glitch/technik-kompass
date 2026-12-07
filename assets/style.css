@@ -249,6 +249,9 @@ tbody tr:last-child>*{border-bottom:0}
 thead th{font-size:12px;color:var(--muted);font-weight:650;white-space:nowrap;background:var(--soft);position:sticky;top:0}
 td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 table.rank th[scope=row]{min-width:180px}
+table.rank th[scope=row] a{display:inline-block;padding:4px 0;min-height:24px}
+.nc-i .lk a{display:inline-block;padding:4px 0}
+ul.notes li>a{display:inline-block;padding:2px 0}
 table.rank td.tot{font-weight:750;color:var(--ink)}
 table.cmp td.best{color:var(--s1);font-weight:700;background:var(--s1-soft)}
 table.cmp td{width:34%}
