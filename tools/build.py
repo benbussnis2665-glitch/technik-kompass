@@ -129,10 +129,34 @@ DISCLOSURE = ('<p class="disc">* Werbung: Partner-Link. Kaufst du darüber, beko
               + ('Als Amazon-Partner verdiene ich an qualifizierten Verkäufen. ' if TAG else '')
               + '<a href="/werbung/">Mehr dazu</a></p>') if TAG else ''
 
+def _ymd(s):
+    m = re.match(r"(\d{4})-(\d{2})-(\d{2})$", s or "")
+    return (int(m[1]), int(m[2]), int(m[3])) if m else None
+
+def price_date(p):
+    """Jüngstes Preisdatum aus ph und den Datumsangaben in pn (TT.MM.JJJJ)."""
+    ds = [_ymd(x[0]) for x in (p.get("ph") or []) if x and isinstance(x[0], str)]
+    ds += [(int(y), int(mo), int(d)) for d, mo, y in re.findall(r"\b(\d{1,2})\.(\d{1,2})\.(20\d\d)\b", p.get("pn") or "")]
+    ds = [x for x in ds if x]
+    return max(ds) if ds else None
+
+def _days(a, b):
+    import datetime
+    return (datetime.date(*b) - datetime.date(*a)).days
+
+_STAND = tuple(int(x) for x in reversed(CFG["updated"].split("."))) if re.match(r"\d{2}\.\d{2}\.\d{4}$", CFG.get("updated", "")) else None
+
+def price_old(p):
+    """Hinweis, wenn der Preis älter als 30 Tage ist (relativ zum Stand der Daten)."""
+    d = price_date(p)
+    if not d or not _STAND or _days(d, _STAND) <= 30:
+        return ""
+    return f'<small class="pold">Preis vom {d[2]:02d}.{d[1]:02d}. – evtl. veraltet</small>'
+
 def price_line(p):
     if p.get("mp") is None:
         return '<span class="muted">derzeit nicht im Handel</span>'
-    return f'<span>ca. <b class="num">{eur(p["mp"])}</b></span>'
+    return f'<span>ca. <b class="num">{eur(p["mp"])}</b>{price_old(p)}</span>'
 
 def tier(v): return 1 if v >= 85 else 2 if v >= 70 else 3 if v >= 55 else 4
 
@@ -149,7 +173,7 @@ def medal(r):
     return f'<span class="medal m{r}">{r}</span>' if r <= 3 else f'<span class="medal">{r}</span>'
 
 # ---------- Layout ----------
-CSS_V = "5"
+CSS_V = "6"
 ICON_SEARCH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>'
 
 def page(path, title, desc, body, crumbs=None, jsonld=None, noindex=False, sect=None, back=None, after="", img=None):
@@ -250,7 +274,7 @@ def build_group(g):
         val = f'{p["_tot"] / mp * 100:.3f}' if mp else "0"
         rows.append(f'<li class="rr" data-r="{p["_rank"]}" data-p="{mp or ""}" data-v="{val}"><a href="{p["_url"]}"><span class="rk">{p["_rank"]}</span>{pic(g, p)}'
                     f'<span class="nm"><b>{e(p["_full"])}</b><small>{e(p.get("s",""))}{(" · " + str(p["y"])) if p.get("y") else ""}</small></span>'
-                    f'<span class="pr">{eur(mp) if mp else "–"}<small>{"ca. Marktpreis" if mp else "nicht im Handel"}</small></span>{sc(p, False)}<span class="subs" style="--n:{len(cats)}" aria-label="Teilwertungen von 10">{mini}</span></a></li>')
+                    f'<span class="pr">{eur(mp) if mp else "–"}{(price_old(p) or "<small>ca. Marktpreis</small>") if mp else "<small>nicht im Handel</small>"}</span>{sc(p, False)}<span class="subs" style="--n:{len(cats)}" aria-label="Teilwertungen von 10">{mini}</span></a></li>')
     # Preis-Filter: sinnvolle Stufen aus den vorhandenen Preisen
     steps = []
     if len(prices) >= 5:
@@ -374,7 +398,7 @@ def build_product(g, p):
 <div class="pinfo"><p class="kicker">{e(t)}</p><h1>{e(h1)}</h1><p class="sub">{e(p.get('s',''))}{(' · ' + str(p['y'])) if p.get('y') else ''}</p>
 <div class="scorebox"><div class="ring t{tier(v)}" style="--p:{v:.1f}"><div><b class="num">{round(v)}</b><span>von 100</span></div></div>
 <p><b>Note {ng} ({nl})</b>Platz {p['_rank']} von {len(order)} {e(t)}. <a href="#wertung">So setzt sich die Wertung zusammen</a></p></div>
-<div class="buybox"><div class="pr">{f'<b class="num">{eur(mp)}</b>' if mp else '<b>Nicht im Handel</b>'}{f'<s class="num">UVP {eur(uv)}</s>' if uv and mp and mp < uv else ''}{save}</div>
+<div class="buybox"><div class="pr">{f'<b class="num">{eur(mp)}</b>' if mp else '<b>Nicht im Handel</b>'}{f'<s class="num">UVP {eur(uv)}</s>' if uv and mp and mp < uv else ''}{save}{price_old(p) if mp else ''}</div>
 {f'<p class="src">Varianten: {e(var)}</p>' if var else ''}{buy_buttons(p)}<p class="src">{e(pn)}</p></div></div></section></div>
 <nav class="jump" aria-label="Abschnitte"><div class="wrap jump-in">{jump}</div></nav>
 <section class="sec wrap" id="wertung"><div class="two"><div class="card"><h3>Bewertung im Detail</h3><div class="metric">{cats}</div>
@@ -500,7 +524,7 @@ def build_home():
 <h1>Finde das Gerät, das <em>wirklich</em> zu dir passt.</h1>
 <p class="lead">{total} Handys, Kopfhörer, Laptops, Fernseher und mehr, bewertet nach einer festen Formel aus Messwerten und Tests. Nicht nach Bauchgefühl und nicht nach Provision.</p>
 <div class="actions"><a class="btn" href="/app/#test">Persönliche Empfehlung holen</a><a class="btn ghost" href="#kategorien">Ranglisten ansehen</a></div>
-<ul class="trust"><li>Offener Rechenweg</li><li>Preise regelmäßig aktualisiert</li><li>Ohne Werbebanner</li></ul></div>
+<ul class="trust"><li>Offener Rechenweg</li><li>Preise mit Quelle und Datum</li><li>Ohne Werbebanner</li></ul></div>
 <a class="spot" href="{hp['_url']}"><span class="lbl">Platz 1 der Handys</span>{spinner(hg, hp, loop=True)}<span class="spin-hint">{DRAG} Ziehen zum Drehen</span><b>{e(hp['_full'])}</b><span class="meta">{sc(hp)} Note {ng} · {price_line(hp)}</span></a></div></section>
 <section class="sec wrap" id="kategorien"><div class="sec-h"><div><h2>Alle Kategorien</h2><p>Wähle aus, was du suchst. Jede Kategorie hat eigene Ranglisten.</p></div></div><div class="tiles">{tiles}</div></section>
 <section class="sec wrap"><div class="sec-h"><div><h2>Die Testsieger</h2><p>Platz 1 in den beliebtesten Ranglisten.</p></div><a class="more" href="/vergleich/">Alle Vergleiche</a></div><div class="grid">{''.join(picks)}</div></section>
