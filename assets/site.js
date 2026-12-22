@@ -177,8 +177,9 @@ if(!RED&&"IntersectionObserver" in window){
     setTimeout(function(){el.classList.remove("rv");el.style.transitionDelay=""},d+650)}
   $$(RV).map(function(el){return [el,el.getBoundingClientRect().top]}).forEach(function(x){if(x[1]<vh)return;x[0].classList.add("rv","wait");ro.observe(x[0])});
   /* Balken in „Bewertung im Detail“ und Preisverlauf zeichnen sich beim Sichtbarwerden */
-  var bo=new IntersectionObserver(function(es){es.forEach(function(x){if(x.isIntersecting){bo.unobserve(x.target);x.target.classList.remove("wait")}})},{threshold:.25});
-  $$(".metric,.pchart").forEach(function(el){el.classList.add("wait");bo.observe(el)});
+  var bo=new IntersectionObserver(function(es){es.forEach(function(x){if(x.isIntersecting){bo.unobserve(x.target);x.target._bar.classList.remove("wait")}})},{threshold:.25});
+  /* Beobachtet wird der Kasten: Der Preisverlauf ist anfangs per clip-path ganz abgeschnitten und gälte selbst nie als sichtbar */
+  $$(".metric,.pchart").forEach(function(el){var o=el.parentNode;o._bar=el;el.classList.add("wait");bo.observe(o)});
 
   /* Wertungsring zählt hoch */
   $$(".ring").forEach(function(r){var b=$("b",r),end=parseFloat(r.style.getPropertyValue("--p")),txt=b&&b.textContent,n=+txt;if(!b||!end||!n)return;
