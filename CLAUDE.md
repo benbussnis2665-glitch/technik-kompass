@@ -16,6 +16,17 @@
 - FELD „bis“ FEHLT: „Bald“-Meldung ohne Datum bekommt `bis: "JJJJ-MM-TT"` (letzter Tag des angekündigten Zeitraums).
 - PREIS: von oben nach unten neu recherchieren, nur mit Quelle und Datum in `pn` und `ph`. Nicht gefunden: Preis stehen lassen, die Seite markiert ihn als veraltet.
 
+## Preise (Regeln von Ben, 22.12.2026)
+
+- Hauptpreis = günstigstes Neuware-Angebot eines seriösen Händlers mit deutschem Shop, gesucht in mindestens 2 Preisvergleichen (abrufbar: billiger.de ohne `/search`, testberichte.de). Ist nur einer abrufbar, Händler- oder Herstellershop als zweite Quelle nehmen. Klappt das nicht, im Bericht an Ben nennen.
+- Marktplatz-, Privat-, Miet- und Gebrauchtangebote zählen nicht (eBay, Amazon, Kaufland, „Marktplatz“/„Verkäufer: …“). testberichte.de zeigt bei OTTO den Verkäufer nicht: solche Angebote nicht verwenden.
+- `pn` nennt Quelle, Händler, Datum und Variante. `cfg` enthält den Preis genau der Ausführung, `mp` den günstigsten davon.
+- Änderung über 25 %: vor dem Veröffentlichen mit zweiter Quelle prüfen und Ben mit altem Preis, neuem Preis und beiden Quellen melden. Ohne zweite Quelle alten Preis stehen lassen.
+- Größere Speicherversion günstiger als die kleinere: beide Preise prüfen, bevor sie eingetragen werden.
+- Shopify-Shops (z. B. hifi.shop) zeigen je nach Land andere Preise: immer mit Cookie `localization=DE; cart_currency=EUR` abrufen.
+- Nicht lieferbar oder ausverkauft ist kein Preis. Sperren nicht umgehen.
+- Import-Geräte (`fx.eu` = 0): in `mp`, `cfg` und `ph` nur den umgerechneten China-Preis eintragen, den Aufschlag rechnet die Anzeige dazu.
+
 ## Sparsam arbeiten (Caveman-Regeln, gelten für jeden Lauf)
 
 - Erst suchen (`grep -n`, `jq`), dann nur die nötigen Zeilen lesen. `src/data.json`, `src/original.html` und `assets/gen/` nie komplett ausgeben.
