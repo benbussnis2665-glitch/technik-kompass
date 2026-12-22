@@ -496,6 +496,17 @@ nav.nav{position:relative}
 .nx:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(0,0,0,.08)}
 .nx b{font-size:14px;line-height:1.3}
 .news-l{display:grid;gap:12px}
+.news-g{display:grid;gap:10px}
+details.ng{background:var(--card);border:1px solid var(--edge);border-radius:20px}
+details.ng>summary,details.lrs>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px}
+details.ng>summary{padding:15px 18px;font-weight:600}
+details.ng>summary::-webkit-details-marker,details.lrs>summary::-webkit-details-marker{display:none}
+details.ng>summary small{display:block;font-weight:400;font-size:13px;color:var(--muted);margin-top:2px}
+details.ng>summary .n{margin-left:auto;color:var(--muted);font-family:var(--m);font-size:13px}
+details.ng>summary svg,details.lrs>summary>svg:last-child{flex:none;width:16px;height:16px;color:var(--muted);transition:transform .18s ease-out}
+details.ng[open]>summary svg,details.lrs[open]>summary>svg:last-child{transform:rotate(180deg)}
+details.ng>.news-l{padding:0 12px 12px}
+.more-b{justify-self:center;margin:4px auto}
 .nw{display:grid;grid-template-columns:62px minmax(0,1fr);gap:16px;background:var(--card);border:1px solid var(--edge);border-radius:22px;padding:18px 20px}
 @media (max-width:480px){.nw{grid-template-columns:48px minmax(0,1fr);gap:12px;padding:16px}}
 .nw-d{display:grid;place-items:center;align-content:center;background:var(--surf);border:1px solid var(--edge);border-radius:14px;height:62px;line-height:1}
@@ -726,6 +737,7 @@ table.cmp tr.cat th .linkbtn{color:var(--ink);font-weight:600}
 .fdh{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .fdres{display:grid;gap:2px;background:var(--card);border-radius:22px;overflow:hidden}
 .fdres .note{border-radius:0}
+.fdr[hidden]{display:none}
 .fdr{display:grid;grid-template-columns:minmax(0,1fr) auto auto 36px;gap:12px;align-items:center;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line)}
 .fdn{all:unset;display:flex;gap:10px;align-items:center;cursor:pointer;min-width:0}
 .fdn>span:last-child{display:grid;line-height:1.35;min-width:0}
@@ -1198,9 +1210,11 @@ em.est{font-style:normal;font-weight:600;color:var(--faint);margin-right:1px}
 .lrj::-webkit-scrollbar{display:none}
 .lrj .chip{display:inline-flex;gap:6px;align-items:center}
 .lrj .chip svg{width:16px;height:16px}
-.lrs{display:grid;gap:14px;scroll-margin-top:130px}
+.lrs{scroll-margin-top:130px}
+.lrs>summary>div{flex:1;min-width:0}
+.lrs[open]>summary{margin-bottom:14px}
 .lrh{display:flex;gap:12px;align-items:center}
-.lrh>svg{flex:none;width:40px;height:40px;padding:9px;border-radius:12px;background:var(--blue-soft);color:var(--blue)}
+.lrh>svg:first-child{flex:none;width:40px;height:40px;padding:9px;border-radius:12px;background:var(--blue-soft);color:var(--blue)}
 .lrh h2{font-size:22px}
 .lrh p{margin:2px 0 0}
 .lrg{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
@@ -1470,7 +1484,7 @@ footer .about div{display:grid;gap:10px;padding:4px 0 14px;max-width:72ch;font-s
 .skip{position:fixed;left:12px;top:-60px;z-index:99;background:var(--ink);color:var(--bg);border:0;border-radius:12px;padding:10px 16px;font-family:inherit;transition:top .2s}.skip:focus{top:12px}
 #main:focus{outline:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
-#subs .acc,.news-l>*,.logw,.howd{content-visibility:auto;contain-intrinsic-size:auto 120px}
+#subs .acc,.news-l>.nw,.logw,.howd{content-visibility:auto;contain-intrinsic-size:auto 120px}
 .tot.est b::before{content:"≈";font-weight:400;opacity:.6;margin-right:2px;font-size:.8em}
 .catc .card{padding:24px 22px;gap:8px;min-height:150px;background:linear-gradient(160deg,var(--card),color-mix(in srgb,var(--blue) 4%,var(--card)))}
 .catc .card svg{width:44px;height:44px;color:var(--blue);margin-bottom:6px}
@@ -3630,17 +3644,28 @@ function newsCard(n){const d=newsDate(n);const s=NEWS_ST[n.st]||NEWS_ST.neu;
    <div class="nw-b"><div class="nw-m"><span class="nst ${s[1]}">${s[0]}</span><span>${esc(n.cat)}</span><span class="rel">${esc(newsRel(n))}</span></div><h3>${esc(n.t)}</h3><p>${esc(n.s)}</p>${n.tag?`<div class="nw-tag">${esc(n.tag)}</div>`:""}
    <div class="nw-a">${n.g&&GR[n.g]?`<button class="btn sm" type="button" data-ng="${esc(n.id)}">${n.p?"Gerät ansehen":"Im Kompass ansehen"}</button>`:""}${(n.links||[]).map(l=>`<a href="${esc(l[1])}" target="_blank" rel="noopener">${esc(l[0])}<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2h6v6M10 2L3 9" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></a>`).join("")}</div></div></article>`}
 function newsOpen(id){const n=(DATA.news||[]).find(x=>x.id===id);if(!n||!GR[n.g])return;const g=GR[n.g];st.var[g.sect]=g.id;store.set("tk-var",st.var);go(g.sect,true);if(n.p){const i=g.products.findIndex(p=>p.n===n.p);if(i>=0)setTimeout(()=>openProduct(g,i),reduced?50:380)}}
+/* News in drei Klappgruppen. Am Handy ist nur „Aktuelle News“ offen, am PC alles. Je Gruppe erst 3 (Handy) oder 5 Karten. */
+const newsN=()=>isSmall()?3:5;st.newsOpen={};st.newsAll={};
+const isSmall=()=>matchMedia("(max-width:760px)").matches;
+function newsIsOpen(k){return st.newsOpen[k]!=null?st.newsOpen[k]:k==="neu"||!isSmall()}
+function newsGroups(up,rest){const r=n=>n.st==="geruecht";return [
+  ["neu","Aktuelle News","Bestätigt, neueste zuerst",rest.filter(n=>!r(n))],
+  ["fest","Fest angekündigt","Bestätigt, kommt noch",up.filter(n=>!r(n))],
+  ["ger","Gerüchte","Noch nicht vom Hersteller bestätigt",[...up,...rest].filter(r)]]}
 function renderNews(){
   const {up,rest}=newsSplit();const cats=[...new Set((DATA.news||[]).map(n=>n.cat))];const f=n=>!st.newsCat||n.cat===st.newsCat;
   $("#main").innerHTML=`<section class="view"><div><div class="eyebrow">Stand ${esc(DATA.meta.updated)}</div><h1 style="font-size:clamp(30px,4.6vw,46px)">News & Coming Soon</h1><p class="lead">Was bald kommt und was gerade neu ist. Mit Links zu den Quellen und direkt zu den Geräten im Kompass. Wird bei jedem Update ergänzt.</p></div>
    <div class="ctl news-f">${[["","Alle"],...cats.map(c=>[c,c])].map(c=>`<button class="chip" type="button" data-nc="${esc(c[0])}" aria-pressed="${(st.newsCat||"")===c[0]}">${esc(c[1])}</button>`).join("")}</div>
    <div><h3>Release-Kalender</h3><div class="calw">${calHTML()}</div></div>
-   ${up.filter(f).length?`<div><h3>Demnächst</h3><div class="news-l">${up.filter(f).map(newsCard).join("")}</div></div>`:""}
-   ${rest.filter(f).length?`<div><h3>Gerade erschienen</h3><div class="news-l">${rest.filter(f).map(newsCard).join("")}</div></div>`:""}
+   <div class="news-g">${newsGroups(up,rest).map(([k,t,x,L])=>{L=L.filter(f);if(!L.length)return "";const all=st.newsAll[k]||L.length<=newsN()+1;
+     return `<details class="ng" data-ngr="${k}"${newsIsOpen(k)?" open":""}><summary><span>${t}<small>${x}</small></span><span class="n">${L.length}</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div class="news-l">${(all?L:L.slice(0,newsN())).map(newsCard).join("")}${all?"":`<button type="button" class="btn sm more-b" data-nall="${k}">Alle ${L.length} anzeigen</button>`}</div></details>`}).join("")}</div>
    <p class="mn">„Gerücht“ heißt: noch nicht vom Hersteller bestätigt. Preise in Dollar sind US-Preise; Euro-Preise kommen meist zum Marktstart.</p></section>`;
   const M=$("#main");
   M.querySelectorAll("[data-nc]").forEach(b=>b.addEventListener("click",()=>{st.newsCat=b.dataset.nc||null;renderNews();afterRender("news")}));
   M.querySelectorAll("[data-ng]").forEach(b=>b.addEventListener("click",()=>newsOpen(b.dataset.ng)));bindCal();
+  M.querySelectorAll("[data-ngr]>summary").forEach(s=>s.addEventListener("click",()=>{const d=s.parentNode;st.newsOpen[d.dataset.ngr]=!d.open}));
+  M.querySelectorAll("[data-nall]").forEach(b=>b.addEventListener("click",()=>{const k=b.dataset.nall,y=scrollY;st.newsAll[k]=true;renderNews();afterRender("news");window.scrollTo(0,y);
+    const c=$(`[data-ngr="${k}"]`).querySelectorAll(".nw")[newsN()];if(c){c.tabIndex=-1;c.focus({preventScroll:true})}}));
   addBack("news");
 }
 function newsTeaser(){const {up,rest}=newsSplit();const items=[...up,...rest].slice(0,6);if(!items.length)return "";
@@ -4827,6 +4852,7 @@ function fdMatch(g,i,s){
     const h=hay.find(h=>q.some(t=>h.toLowerCase().includes(t)));if(h)why.push(h.length>90?h.slice(0,88)+"…":h)}
   return {i,why,cfgP};
 }
+const FD_N=20;st.fdAll=false;
 function renderFinder(){
   const {g,s}=fdState();const W=weightsFor(g),fams=hasDev(st.dev)?families(st.dev):[],R=scoreAll(g,W,fams);
   const prices=g.products.map(priceOf).filter(x=>x!=null);const pmax=prices.length?Math.ceil(Math.max(...prices)/50)*50:0,pmin=prices.length?Math.floor(Math.min(...prices)/50)*50:0;
@@ -4854,9 +4880,11 @@ function renderFinder(){
       ${(FXB[g.id]||[]).length?`<div class="fdl wide"><span>Muss haben</span><div class="ctl">${FXB[g.id].map(b=>`<button type="button" class="chip" data-fx="${b[0]}" aria-pressed="${!!(s.b&&s.b[b[0]])}">${esc(b[1])}</button>`).join("")}</div></div>`:""}
     </div>
     <div class="fdh"><b>${res.length} von ${total} ${total===1?"Gerät":"Geräten"}</b><button type="button" class="linkbtn small" id="fdreset">Alles zurücksetzen</button></div>
-    <div class="fdres">${res.length?res.map((r,j)=>{const p=g.products[r.i];const pr=r.cfgP?r.cfgP.p:priceOf(p);return `<div class="fdr"><button type="button" class="fdn" data-fo="${r.i}"><span class="rk">${j+1}</span>${art(g,r.i,34)}<span><b>${esc(p.n)}${flag(g,r.i)}</b><small>${esc(p.s)}${r.why.length?" · "+esc(r.why.join(" · ")):""}</small></span></button><span class="num fdp">${pr!=null?"ca. "+eur(pr):"–"}</span><span class="fds"><b class="num c${tier(R.tot[r.i]/10)}">${fmt(R.tot[r.i])}</b><small>Note ${noteOf(R.tot[r.i]).g}</small></span><button type="button" class="linkbtn small" data-fc="${r.i}" aria-label="${esc(p.n)} vergleichen">⇄</button></div>`}).join(""):`<div class="note">Kein Gerät erfüllt alles. Lockere eine Bedingung, zum Beispiel den Höchstpreis.</div>`}</div>
+    <div class="fdres">${res.length?res.map((r,j)=>{const p=g.products[r.i];const pr=r.cfgP?r.cfgP.p:priceOf(p);return `<div class="fdr"${j>=FD_N&&!st.fdAll?" hidden":""}><button type="button" class="fdn" data-fo="${r.i}"><span class="rk">${j+1}</span>${art(g,r.i,34)}<span><b>${esc(p.n)}${flag(g,r.i)}</b><small>${esc(p.s)}${r.why.length?" · "+esc(r.why.join(" · ")):""}</small></span></button><span class="num fdp">${pr!=null?"ca. "+eur(pr):"–"}</span><span class="fds"><b class="num c${tier(R.tot[r.i]/10)}">${fmt(R.tot[r.i])}</b><small>Note ${noteOf(R.tot[r.i]).g}</small></span><button type="button" class="linkbtn small" data-fc="${r.i}" aria-label="${esc(p.n)} vergleichen">⇄</button></div>`}).join(""):`<div class="note">Kein Gerät erfüllt alles. Lockere eine Bedingung, zum Beispiel den Höchstpreis.</div>`}</div>
+    ${res.length>FD_N&&!st.fdAll?`<button type="button" class="btn sm more-b" id="fdall">Alle ${res.length} anzeigen</button>`:""}
     <p class="mn">Punkte mit deiner Gewichtung aus der Rangliste${fams.length?" und deinen Geräten":""}. Preise sind Richtwerte; mit Speicher-Auswahl gilt der Preis der günstigsten passenden Ausführung.</p></section>`;
-  const M=$("#main");const save=()=>{store.set("tk-fd",st.fd);renderFinder()};
+  const M=$("#main");const save=()=>{st.fdAll=false;store.set("tk-fd",st.fd);renderFinder()};
+  {const a=$("#fdall");if(a)a.addEventListener("click",()=>{st.fdAll=true;const h=[...M.querySelectorAll(".fdr[hidden]")];h.forEach(r=>r.hidden=false);a.remove();h[0].querySelector("button").focus({preventScroll:true})})}
   $("#fdg").addEventListener("change",e=>{st.fd.g=e.target.value;save()});
   const mx=$("#fdmax");if(mx){mx.addEventListener("input",()=>{$("#fdmv").textContent=+mx.value>=pmax?"egal":eur(+mx.value)});mx.addEventListener("change",()=>{s.max=+mx.value>=pmax?null:+mx.value;save()})}
   M.querySelectorAll("select[data-fd]").forEach(el=>el.addEventListener("change",()=>{const id=el.dataset.fd,v=el.value;
@@ -5139,16 +5167,16 @@ function renderPoll(keep){
 const LRNI={screen:'<rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M10 18h4"/>',battery:'<rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 10v4"/><path d="M6 10h6v4H6z" fill="currentColor"/>',chip:'<rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/>',camera:'<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7l1.5-2.5h3L15 7"/><circle cx="12" cy="13.5" r="3.5"/>',headphones:'<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>',shield:'<path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/>',wifi:'<path d="M3 9.5a13 13 0 0 1 18 0M6 13a8.5 8.5 0 0 1 12 0M9 16.5a4 4 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/>',tag:'<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>'};
 const lsvg=k=>`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LRNI[k]||LRNI.tag}</svg>`;
 function renderLearn(){
-  const T=DATA.learn||[];const GA=[...GL].sort((a,b)=>a.t.localeCompare(b.t,"de"));const q0=st.learnQ||"";st.learnQ="";
+  const T=DATA.learn||[];const GA=[...GL].sort((a,b)=>a.t.localeCompare(b.t,"de"));const q0=st.learnQ||"";st.learnQ="";const op=isSmall()?"":" open";/* am Handy zugeklappt */
   $("#main").innerHTML=`<section class="view lrn"><div><h1 style="font-size:clamp(28px,4.4vw,42px)">Technik einfach erklärt</h1><p class="lead">Die wichtigsten Begriffe aus Datenblättern und Tests in Alltagssprache, mit Richtwerten, worauf es ankommt.</p></div>
     <div class="lrq"><input type="search" class="fdq" id="lq" placeholder="Begriff suchen, z. B. Nits, ANC, IP68 …" aria-label="Begriff suchen" value="${esc(q0)}"><div class="lrj" role="navigation" aria-label="Themen">${T.map(t=>`<button type="button" class="chip" data-lj="${esc(t.id)}">${lsvg(t.i)}${esc(t.t)}</button>`).join("")}<button type="button" class="chip" data-lj="az">A–Z</button></div></div>
-    ${T.map(t=>`<section class="lrs" id="lr-${esc(t.id)}"><div class="lrh">${lsvg(t.i)}<div><h2>${esc(t.t)}</h2><p class="muted small">${esc(t.x)}</p></div></div><div class="lrg">${t.it.map(e=>`<div class="lrc" data-t="${esc((e.t+" "+e.x+" "+(e.tip||"")).toLowerCase())}"><b>${esc(e.t)}</b><p>${esc(e.x)}</p>${e.sc?`<div class="lrsc">${e.sc.map(s=>`<span><em>${esc(s[0])}</em>${esc(s[1])}</span>`).join("")}</div>`:""}${e.tip?`<p class="lrt"><span>Gut zu wissen</span>${esc(e.tip)}</p>`:""}</div>`).join("")}</div></section>`).join("")}
-    <section class="lrs" id="lr-az"><div class="lrh">${lsvg("tag")}<div><h2>Alle Fachwörter A–Z</h2><p class="muted small">${GA.length} Begriffe. In Datenblättern kannst du unterstrichene Wörter auch direkt antippen.</p></div></div><div class="gloss lraz">${GA.map(e=>`<div data-t="${esc((e.t+" "+e.x).toLowerCase())}"><b>${esc(e.t)}</b>${esc(e.x)}</div>`).join("")}</div></section>
+    ${T.map(t=>`<details class="lrs" id="lr-${esc(t.id)}"${op}><summary class="lrh">${lsvg(t.i)}<div><h2>${esc(t.t)}</h2><p class="muted small">${esc(t.x)}</p></div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div class="lrg">${t.it.map(e=>`<div class="lrc" data-t="${esc((e.t+" "+e.x+" "+(e.tip||"")).toLowerCase())}"><b>${esc(e.t)}</b><p>${esc(e.x)}</p>${e.sc?`<div class="lrsc">${e.sc.map(s=>`<span><em>${esc(s[0])}</em>${esc(s[1])}</span>`).join("")}</div>`:""}${e.tip?`<p class="lrt"><span>Gut zu wissen</span>${esc(e.tip)}</p>`:""}</div>`).join("")}</div></details>`).join("")}
+    <details class="lrs" id="lr-az"${op}><summary class="lrh">${lsvg("tag")}<div><h2>Alle Fachwörter A–Z</h2><p class="muted small">${GA.length} Begriffe. In Datenblättern kannst du unterstrichene Wörter auch direkt antippen.</p></div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div class="gloss lraz">${GA.map(e=>`<div data-t="${esc((e.t+" "+e.x).toLowerCase())}"><b>${esc(e.t)}</b>${esc(e.x)}</div>`).join("")}</div></details>
     <p class="mn lrnone" hidden>Nichts gefunden. Versuch ein anderes Wort oder schreib es auf die Wunschliste.</p></section>`;
   const M=$("#main");const inp=$("#lq");
-  const filt=()=>{const q=inp.value.trim().toLowerCase();let any=false;M.querySelectorAll(".lrs").forEach(s=>{let n=0;s.querySelectorAll("[data-t]").forEach(c=>{const ok=!q||c.dataset.t.includes(q);c.hidden=!ok;if(ok)n++});s.hidden=!!q&&!n;if(n)any=true});M.querySelector(".lrnone").hidden=any||!q};
+  const filt=()=>{const q=inp.value.trim().toLowerCase();let any=false;M.querySelectorAll(".lrs").forEach(s=>{let n=0;s.querySelectorAll("[data-t]").forEach(c=>{const ok=!q||c.dataset.t.includes(q);c.hidden=!ok;if(ok)n++});s.hidden=!!q&&!n;s.open=q?n>0:!isSmall();if(n)any=true});M.querySelector(".lrnone").hidden=any||!q};
   inp.addEventListener("input",filt);if(q0)filt();
-  M.querySelectorAll("[data-lj]").forEach(b=>b.addEventListener("click",()=>{inp.value="";filt();const s=$("#lr-"+b.dataset.lj);if(s){const h=document.querySelector("header.bar");const y=s.getBoundingClientRect().top+scrollY-((h&&h.offsetHeight)||0)-12;window.scrollTo({top:y,behavior:reduced?"auto":"smooth"})}}));
+  M.querySelectorAll("[data-lj]").forEach(b=>b.addEventListener("click",()=>{inp.value="";filt();const s=$("#lr-"+b.dataset.lj);if(s){s.open=true;const h=document.querySelector("header.bar");const y=s.getBoundingClientRect().top+scrollY-((h&&h.offsetHeight)||0)-12;window.scrollTo({top:y,behavior:reduced?"auto":"smooth"})}}));
   addBack("erklaert");
 }
 openGlossary=function(){const p=$("#glpop");const t=p&&p._for&&p._for.isConnected?p._for.textContent:"";if(p){p.hidden=true;p._for=null}if($("#drawer").classList.contains("show"))closeDrawer();st.learnQ=t;go("erklaert",true)};
