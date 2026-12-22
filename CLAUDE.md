@@ -23,6 +23,7 @@
 - `pn` nennt Quelle, Händler, Datum und Variante. `cfg` enthält den Preis genau der Ausführung, `mp` den günstigsten davon.
 - Änderung über 25 %: vor dem Veröffentlichen mit zweiter Quelle prüfen und Ben mit altem Preis, neuem Preis und beiden Quellen melden. Ohne zweite Quelle alten Preis stehen lassen.
 - Größere Speicherversion günstiger als die kleinere: beide Preise prüfen, bevor sie eingetragen werden.
+- Shopify-Shops (z. B. hifi.shop) zeigen je nach Land andere Preise: immer mit Cookie `localization=DE; cart_currency=EUR` abrufen.
 - Nicht lieferbar oder ausverkauft ist kein Preis. Sperren nicht umgehen.
 - Import-Geräte (`fx.eu` = 0): in `mp`, `cfg` und `ph` nur den umgerechneten China-Preis eintragen, den Aufschlag rechnet die Anzeige dazu.
 
