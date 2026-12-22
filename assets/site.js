@@ -81,7 +81,7 @@ $$(".srch").forEach(function(box){
     var ws=n.split(" ");items=IDX.filter(function(x){return ws.every(function(w){return x.k.indexOf(w)>=0})});
     items.sort(function(a,b){var sa=norm(a.n).indexOf(n)===0?1:0,sb=norm(b.n).indexOf(n)===0?1:0;return sb-sa||b.s-a.s});
     items=items.slice(0,8);sel=-1;
-    res.innerHTML=items.length?items.map(function(x,i){return '<a class="sr-i" role="option" id="sr'+i+'" href="'+x.u+'"><span class="th">'+(x.i?'<img src="'+x.i+'" alt="" loading="lazy">':'')+'</span><span><b>'+esc(x.n)+'</b><small>'+esc(x.g)+' · Platz '+x.r+'</small></span><span class="sc sm t'+tier(x.s)+'">'+Math.round(x.s)+'</span></a>'}).join("")
+    res.innerHTML=items.length?items.map(function(x,i){return '<a class="sr-i" role="option" id="sr'+i+'" href="'+x.u+'"><span class="th">'+(x.i?'<img src="'+x.i+'" alt="" loading="lazy">':'')+'</span><span><b>'+esc(x.n)+'</b><small>'+esc(x.g)+' · Platz '+x.r+'</small></span><span class="sc sm t'+tier(x.s)+'">'+Math.round(x.s)+(x.e?'<small title="teils geschätzt">≈</small>':'')+'</span></a>'}).join("")
       :'<div class="sr-none">Nichts gefunden. Versuch es mit einer Marke, zum Beispiel „Samsung“ oder „Sony“.</div>';
     box.classList.add("open")}
   inp.addEventListener("focus",function(){loadIdx()});
@@ -130,14 +130,19 @@ $$("[data-fold]").forEach(function(box){var n=+box.dataset.fold,kids=[].slice.ca
   var b=document.createElement("button");b.type="button";b.className="btn ghost fo-more";b.textContent=box.dataset.more;b.setAttribute("aria-expanded","false");box.insertAdjacentElement("afterend",b);
   b.addEventListener("click",function(){var c=box.classList.toggle("folded");b.textContent=c?box.dataset.more:"Weniger anzeigen";b.setAttribute("aria-expanded",!c);if(c)box.scrollIntoView({behavior:RED?"auto":"smooth",block:"nearest"})})});
 
+/* ---------- Preise älter als 30 Tage markieren (Datum steht im HTML) ---------- */
+$$(".pold[data-pd]").forEach(function(el){if(Date.now()-new Date(el.dataset.pd+"T00:00:00")>31*864e5){el.hidden=false;var m=el.nextElementSibling;if(m&&m.hasAttribute("data-mp"))m.hidden=true}});
+
 /* ---------- News-Kalender (Startseite) ---------- */
 $$("[data-ncal]").forEach(function(box){
   var ev;try{ev=JSON.parse($("script",box).textContent)}catch(e){return}
-  var ST={neu:"Neu",bald:"Bald",geruecht:"Gerücht"},MON=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+  var ST={neu:"Neu",bald:"Bald",geruecht:"Gerücht",vorbei:"Termin vorbei, Ergebnis offen"},MON=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
   function esc(t){return String(t==null?"":t).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
   function p2(n){return (n<10?"0":"")+n}
   var by={},dated=[],undated=[];ev.forEach(function(n){if(n.d){(by[n.d]=by[n.d]||[]).push(n);dated.push(n.d)}else undated.push(n)});dated.sort();
   var now=new Date(),today=now.getFullYear()+"-"+p2(now.getMonth()+1)+"-"+p2(now.getDate());
+  /* Vergangene Termine nie unter „Bald“, auch wenn die Seite länger nicht neu gebaut wurde */
+  ev.forEach(function(n){if(n.end&&n.end<today)n.st="vorbei"});
   /* Start: heute, sonst der nächste Termin, sonst der letzte */
   var sel=by[today]?today:(dated.filter(function(d){return d>=today})[0]||dated[dated.length-1]||null);
   var ym=sel?sel.slice(0,7):today.slice(0,7),minM=dated.length?dated[0].slice(0,7):ym,maxM=dated.length?dated[dated.length-1].slice(0,7):ym;
@@ -159,7 +164,7 @@ $$("[data-ncal]").forEach(function(box){
       '<div class="nc-g">'+["Mo","Di","Mi","Do","Fr","Sa","So"].map(function(w){return '<span class="cw">'+w+'</span>'}).join("")+cells+'</div>'+
       '<p class="nc-leg"><span class="st-neu">Neu</span><span class="st-bald">Bald</span><span class="st-geruecht">Gerücht</span></p></div>'+
       '<div class="nc-day" aria-live="polite">'+(list?'<h3>'+(+sel.slice(8))+'. '+MON[m]+'</h3>'+list.map(card).join(""):'<p class="muted">Tippe auf einen Tag mit Termin für die Details.</p>')+'</div></div>'+
-      fold("fest","Fest angekündigt, noch ohne Datum",undated.filter(function(n){return n.st!=="geruecht"}))+fold("ger","Gerüchte",undated.filter(function(n){return n.st==="geruecht"}));
+      fold("fest","Fest angekündigt, noch ohne Datum",undated.filter(function(n){return n.st==="bald"||n.st==="neu"}))+fold("past","Termin vorbei, Ergebnis offen",undated.filter(function(n){return n.st==="vorbei"}))+fold("ger","Gerüchte",undated.filter(function(n){return n.st==="geruecht"}));
     $$("details[data-f]",box).forEach(function(d){d.addEventListener("toggle",function(){opn[d.dataset.f]=d.open})});
     $$("[data-m]",box).forEach(function(b){b.addEventListener("click",function(){var t=new Date(y,m+ +b.dataset.m,1);ym=t.getFullYear()+"-"+p2(t.getMonth()+1);draw();slide(".nc-g",+b.dataset.m*28,0);slide(".nc-day",0,10)})});
     $$("[data-d]",box).forEach(function(b){b.addEventListener("click",function(){sel=b.dataset.d;draw();slide(".nc-day",0,14);if(window.matchMedia("(max-width:860px)").matches){var c=$(".nc-day",box);if(c)c.scrollIntoView({behavior:RED?"auto":"smooth",block:"nearest"})}})})}
@@ -189,7 +194,7 @@ if(!RED&&"IntersectionObserver" in window){
   /* Balken in „Bewertung im Detail“ und Preisverlauf zeichnen sich beim Sichtbarwerden */
   var bo=new IntersectionObserver(function(es){es.forEach(function(x){if(x.isIntersecting){bo.unobserve(x.target);x.target._bar.classList.remove("wait")}})},{threshold:.25});
   /* Beobachtet wird der Kasten: Der Preisverlauf ist anfangs per clip-path ganz abgeschnitten und gälte selbst nie als sichtbar */
-  $$(".metric,.pchart").forEach(function(el){var o=el.parentNode;o._bar=el;el.classList.add("wait");bo.observe(o)});
+  $$(".calcs,.pchart").forEach(function(el){var o=el.parentNode;o._bar=el;el.classList.add("wait");bo.observe(o)});
 
   /* Wertungsring zählt hoch */
   $$(".ring").forEach(function(r){var b=$("b",r),end=parseFloat(r.style.getPropertyValue("--p")),txt=b&&b.textContent,n=+txt;if(!b||!end||!n)return;

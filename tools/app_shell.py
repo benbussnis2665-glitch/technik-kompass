@@ -1,0 +1,143 @@
+"""Passt den Berater (/app/) beim Bauen an die Hauptseite an.
+
+src/original.html bleibt unverändert, weil der Pflegelauf sie aus dem Artifact kopiert.
+Jede Ersetzung sucht eine exakte Stelle. Fehlt sie, bricht der Build ab, statt still die alte Fassung auszuliefern.
+Reihenfolge: Kopfzeile, Farben und Schrift, Gleichstand, vergangene Termine, Texte.
+"""
+import json
+import veraltet
+
+TIE = "Gleichauf an der Spitze"
+
+HEADER_OLD_START = '<header class="bar">\n  <div class="bar-in">\n    <button class="logo"'
+HEADER = '''<header class="bar">
+  <div class="bar-in">
+    <a class="logo" id="logo" href="/" aria-label="Technik Kompass, zur Hauptseite"><i><img src="/assets/icon.svg" width="20" height="20" alt=""></i><span>Technik Kompass</span></a>
+    <div class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" placeholder="Gerät oder Marke suchen …" autocomplete="off" aria-label="Suche"><div class="results" id="results" hidden></div></div>
+    <button class="testbtn" id="testbtn" type="button" aria-pressed="false">✦ Berater</button><button class="devbtn" id="devbtn" type="button" title="Meine Geräte"><span class="dot"></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg><span id="devlabel">Meine Geräte</span></button>
+  </div>
+  <nav class="nav" id="nav" aria-label="Kategorien"></nav>
+</header>'''
+
+CSS = '''
+/* ==== Technik Kompass: Marke der Hauptseite (aus tools/app_shell.py) ==== */
+:root{
+  --f:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",system-ui,sans-serif;--fd:var(--f);
+  --bg:#fff;--card:#f5f7fa;--card-2:#eef1f6;--ink:#0d1526;--muted:#5d677a;--faint:#667085;--line:#e3e7ee;--edge:#e3e7ee;
+  --blue:#1f5eff;--btn:#1f5eff;--btn-h:#1647c4;--blue-soft:#eaf0ff;--best:#eaf0ff;--hdr:rgba(255,255,255,.9);--glass-line:#e3e7ee;
+  --a1:#0a7d45;--a2:#467a0c;--a3:#9a5c00;--a4:#bb3329;--t1:#0a7d45;--t2:#467a0c;--t3:#9a5c00;--t4:#bb3329;--track:#eef1f6;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){__DARK__}}
+:root[data-theme="dark"]{__DARK__}
+.bar-in,nav.nav,.wrap{max-width:1200px}
+.bar-in{padding:0 24px;height:64px;gap:20px;flex-wrap:nowrap}
+a.logo{gap:10px;font-weight:700;font-size:19px;letter-spacing:-.02em;white-space:nowrap;text-decoration:none;flex:none}
+a.logo:hover{text-decoration:none;color:var(--ink)}
+a.logo i{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#1f5eff,#5b8cff 60%,#00b3a4);box-shadow:0 4px 12px -4px rgba(31,94,255,.6)}
+a.logo i img{display:block;filter:brightness(0) invert(1)}
+.dz-scrolled a.logo{transform:none}
+.bar-in .search{max-width:520px}
+.bar-in .search input{height:44px;border:1px solid var(--line);border-radius:999px;padding:0 16px 0 44px;font-size:15px}
+.bar-in .search input:focus{border-color:var(--blue);box-shadow:0 0 0 4px var(--blue-soft)}
+.bar-in .search svg{left:16px}
+.testbtn{height:44px;padding:0 18px;font-size:15px;font-weight:600;background:#0d1526;color:#fff;flex:none}
+.testbtn:hover{background:#24304a}
+.testbtn[aria-pressed="true"]{background:var(--blue);color:#fff}
+.devbtn{height:44px;min-width:0}
+.devbtn svg{display:none;flex:none}
+nav.nav{padding:0 24px;border-top:1px solid var(--line);max-width:none}
+@media (min-width:1200px){nav.nav{padding:0 calc((100% - 1152px)/2)}}
+.nl{font-size:14.5px;font-weight:500;padding:11px 12px}
+.nl[aria-current="true"]{color:var(--blue)}
+.nbar{background:var(--blue)}
+.nlx{margin-left:auto;padding:11px 12px;font-size:14.5px;font-weight:600;white-space:nowrap}
+h1{font-weight:750;letter-spacing:-.035em}h2,h3{letter-spacing:-.02em}
+.st-past{background:var(--card-2);color:var(--muted)}
+.tieb b{display:block}.tieb .tn{display:block;margin-top:2px;color:var(--ink)}
+@media (max-width:760px){
+  .bar-in{padding:0 16px;gap:10px;height:60px}
+  a.logo{font-size:17px;gap:8px}
+  .testbtn{display:none}
+  .bar-in .search{min-width:0}.bar-in .search input{padding:0 10px 0 36px;height:42px;font-size:16px}.bar-in .search svg{left:12px}
+  .devbtn{width:42px;height:42px;padding:0;justify-content:center;position:relative;flex:none}
+  .devbtn svg{display:block}.devbtn #devlabel{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .devbtn .dot{position:absolute;right:6px;top:6px;display:none}.devbtn.on .dot{display:block}
+}
+'''
+DARK = ('--bg:#0a0f1a;--card:#131b2b;--card-2:#1d2740;--surf:#1d2740;--sheet:#131b2b;--ink:#f3f6fb;--muted:#a9b4c8;--faint:#8f9bb1;'
+        '--line:#26314a;--edge:#26314a;--blue:#6d9bff;--btn:#1f5eff;--btn-h:#3f75ff;--blue-soft:#14264f;--best:#14264f;--hdr:rgba(10,15,26,.88);'
+        '--glass-line:#26314a;--track:#26314a;--a1:#34c98a;--a2:#9ccc5a;--a3:#f0b04a;--a4:#ff8a80;--t1:#34c98a;--t2:#9ccc5a;--t3:#f0b04a;--t4:#ff8a80')
+
+# Gleichstand: unter 1 Punkt Abstand gibt es keinen alleinigen Testsieger
+SEAL_OLD = 'put(w,g.cats.some((c,ci)=>isEst(g,ci,w))?"Testsieger (vorläufig)":R.tot[w]-second<1?"Testsieger (knapp)":"Testsieger")}'
+SEAL_NEW = ('if(R.tot[w]-second<1)av.filter(i=>R.tot[w]-R.tot[i]<1).forEach(i=>put(i,"' + TIE + '"));'
+            'else put(w,g.cats.some((c,ci)=>isEst(g,ci,w))?"Testsieger (vorläufig)":"Testsieger")}')
+
+TIEBOX_OLD = ('te.innerHTML=tieSet.size?`<b>≈ Praktisch gleichauf:</b> Die ersten ${tieSet.size+1} trennt weniger als 1 Punkt (Messunsicherheit). '
+              'Entscheide nach deinem Schwerpunkt.`:""')
+TIEBOX_NEW = ('te.classList.add("tieb");te.innerHTML=tieSet.size?(()=>{const T=[lead,...tieSet];const c=T.filter(i=>priceOf(g.products[i])!=null).sort((a,b)=>priceOf(g.products[a])-priceOf(g.products[b]))[0];'
+              'return `<b>≈ ' + TIE + '</b><span class="tn">${T.map(i=>esc(g.products[i].n)).join(", ")}</span>Weniger als 1 Punkt Abstand, das liegt innerhalb der Messunsicherheit.'
+              '${c!=null?` Preis-Tipp: <b style="display:inline">${esc(g.products[c].n)}</b> für ca. ${eur(priceOf(g.products[c]))}.`:""}`})():""')
+
+BUY_OLD = 'if(nx.st==="neu"){up(1);why.push(`Der Nachfolger'
+BUY_NEW = 'if(nx.st==="vorbei")why.push(`${nx.n} war für ${nx.w} erwartet. Termin vorbei, Ergebnis offen.`);\n    else if(nx.st==="neu"){up(1);why.push(`Der Nachfolger'
+
+
+def apply(app, DATA, css_v, honest):
+    def sub(old, new, count=1):
+        nonlocal app
+        n = app.count(old)
+        if n != count:
+            raise SystemExit(f"app_shell.py: Stelle {n}-mal statt {count}-mal in src/original.html gefunden, bitte anpassen: {old[:90]!r}")
+        app = app.replace(old, new)
+
+    # Kopfzeile
+    a = app.find(HEADER_OLD_START); b = app.find("</header>", a)
+    if a < 0 or b < 0: raise SystemExit("app_shell.py: Kopfzeile in src/original.html nicht gefunden")
+    app = app[:a] + HEADER + app[b + 9:]
+    sub('  $("#logo").addEventListener("click",()=>{closeMega();go("start",true)});\n', '')
+    sub('const items=[["cmp","Vergleich"],["fav","Merkliste"],["news","News"]];', 'const items=[["start","Übersicht"],["cmp","Vergleich"],["fav","Merkliste"],["news","News"]];')
+    sub('stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`;\n  $("#bbar")', 'stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><a class="nlx" href="/">Zu den Ranglisten →</a>`;\n  $("#bbar")')
+
+    # Farben und Schrift
+    i = app.find("</style>", app.find('<style id="tk-style">'))
+    app = app[:i] + CSS.replace("__DARK__", DARK) + app[i:]
+    sub('st.theme=store.get("tk-theme","auto");', 'st.theme=store.get("tk-theme","light");')
+
+    # Gleichstand
+    sub(SEAL_OLD, SEAL_NEW)
+    sub('.slice(0,4):[]);\n  {const te=$("#tie")', ':[]);\n  {const te=$("#tie")')
+    sub(TIEBOX_OLD, TIEBOX_NEW)
+    sub('const lab=k==="all"?(gid==="handys"?"Bestes Handy":"Testsieger"):pf.n;',
+        f'const lab=k==="all"?(ord.length>1&&key[ord[0]]-key[ord[1]]<1?"{TIE}":gid==="handys"?"Bestes Handy":"Testsieger"):pf.n;')
+    sub('/^Testsieger/i.test(t)||/^Gesamt$/i', f'/^(Testsieger|{TIE})/i.test(t)||/^Gesamt$/i')
+    sub('title:/^Testsieger/i.test(t)?"Testsieger":"Gesamtwertung",seal:/^Testsieger/i.test(t)', f'title:/^Testsieger/i.test(t)?"Testsieger":/^{TIE}/i.test(t)?"{TIE}":"Gesamtwertung",seal:/^(Testsieger|{TIE})/i.test(t)')
+    sub('`„Testsieger“ heißt: Platz 1 in der normalen Gesamtwertung aller ${n} ${esc(g.title)}. `',
+        f'(res.title==="{TIE}"?`„{TIE}“ heißt: weniger als 1 Punkt Abstand zu Platz 1 in der normalen Gesamtwertung aller ${{n}} ${{esc(g.title)}}. Das liegt innerhalb der Messunsicherheit. `'
+        ':`„Testsieger“ heißt: Platz 1 mit mindestens 1 Punkt Vorsprung in der normalen Gesamtwertung aller ${n} ${esc(g.title)}. `)')
+    sub('<span class="spk">Aktuell auf Platz 1 der Handys</span>', f'<span class="spk">${{(sealsOf(g)[i]||[]).includes("{TIE}")?"{TIE}: Handys":"Aktuell auf Platz 1 der Handys"}}</span>')
+
+    # Vergangene Termine: Enddatum mitgeben, der Browser prüft gegen das heutige Datum
+    end = {n["id"]: d for n in DATA.get("news", []) if (d := veraltet.news_end_iso(n))}
+    nxt = {}
+    for g in DATA["groups"]:
+        for p in g["products"]:
+            x = (p.get("lin") or {}).get("next")
+            d = veraltet.news_end_iso(x) if x else None
+            if d: nxt[g["id"] + "|" + p["n"]] = d
+    js = lambda o: json.dumps(o, ensure_ascii=False).replace("</", "<\\/")
+    sub('const DATA=JSON.parse(document.getElementById("ranking-data").textContent);',
+        'const DATA=JSON.parse(document.getElementById("ranking-data").textContent);\n'
+        f'{{const E={js(end)},X={js(nxt)};const d=new Date(),t=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);\n'
+        '(DATA.news||[]).forEach(n=>{if(E[n.id]&&E[n.id]<t)n.st="vorbei"});\n'
+        'DATA.groups.forEach(g=>g.products.forEach(p=>{const e=X[g.id+"|"+p.n];if(e&&e<t)p.lin.next.st="vorbei"}))}')
+    sub('geruecht:["Gerücht","st-ger"]};', f'geruecht:["Gerücht","st-ger"],vorbei:["{veraltet.PAST}","st-past"]}};')
+    sub('all.filter(n=>n.st!=="neu"&&(', 'all.filter(n=>n.st!=="neu"&&n.st!=="vorbei"&&(')
+    sub('rest.filter(n=>!r(n))],', 'rest.filter(n=>!r(n)&&n.st!=="vorbei")],')
+    sub('["ger","Gerüchte","Noch nicht vom Hersteller bestätigt",[...up,...rest].filter(r)]]}',
+        f'["ger","Gerüchte","Noch nicht vom Hersteller bestätigt",[...up,...rest].filter(r)],\n  ["past","{veraltet.PAST}","Angekündigt, aber noch nicht bestätigt",rest.filter(n=>n.st==="vorbei")]]}}')
+    sub(BUY_OLD, BUY_NEW)
+
+    # Texte
+    sub("Jeder Rechenweg ist offen. Stell", honest + " Stell")
+    return app.replace("Technik-Kompass", "Technik Kompass")
