@@ -124,6 +124,12 @@ $$("[data-rank]").forEach(function(wrap){
   var sl=$("select",wrap);if(sl)sl.addEventListener("change",function(){max=sl.value?+sl.value:Infinity;apply(true)});
 });
 
+/* ---------- Handy: lange Blöcke kürzen (data-fold = Anzahl, die stehen bleibt) ---------- */
+$$("[data-fold]").forEach(function(box){var n=+box.dataset.fold,kids=[].slice.call(box.children);if(kids.length<=n+1)return;
+  kids.slice(n).forEach(function(k){k.classList.add("fo")});box.classList.add("folded");
+  var b=document.createElement("button");b.type="button";b.className="btn ghost fo-more";b.textContent=box.dataset.more;b.setAttribute("aria-expanded","false");box.insertAdjacentElement("afterend",b);
+  b.addEventListener("click",function(){var c=box.classList.toggle("folded");b.textContent=c?box.dataset.more:"Weniger anzeigen";b.setAttribute("aria-expanded",!c);if(c)box.scrollIntoView({behavior:RED?"auto":"smooth",block:"nearest"})})});
+
 /* ---------- News-Kalender (Startseite) ---------- */
 $$("[data-ncal]").forEach(function(box){
   var ev;try{ev=JSON.parse($("script",box).textContent)}catch(e){return}
@@ -140,6 +146,9 @@ $$("[data-ncal]").forEach(function(box){
     return '<article class="nc-i"><span class="m"><em class="st-'+esc(n.st)+'">'+esc(ST[n.st]||"News")+'</em>'+esc(dt)+(n.cat?' · '+esc(n.cat):'')+'</span><b>'+esc(n.t)+'</b>'+(n.s?'<p>'+esc(n.s)+'</p>':'')+(n.tag?'<p class="tag">'+esc(n.tag)+'</p>':'')+
       '<span class="lk">'+(n.u?'<a href="'+esc(n.u)+'">Im Kompass ansehen</a>':'')+(n.l||[]).map(function(l){return '<a href="'+esc(l[1])+'" target="_blank" rel="noopener nofollow">'+esc(l[0])+' ↗</a>'}).join("")+'</span></article>'}
   function slide(q,x,y){var el=$(q,box);if(el&&!RED&&el.animate)el.animate([{opacity:0,transform:"translate("+x+"px,"+y+"px)"},{opacity:1,transform:"none"}],{duration:320,easing:"cubic-bezier(.2,.8,.2,1)"})}
+  /* Aufgeklappte Gruppen bleiben offen, wenn der Kalender neu gezeichnet wird */
+  var opn={};
+  function fold(k,t,L){return L.length?'<details class="box" data-f="'+k+'"'+(opn[k]?' open':'')+'><summary>'+t+' ('+L.length+')</summary><div class="nc-und">'+L.map(card).join("")+'</div></details>':''}
   function draw(){var y=+ym.slice(0,4),m=+ym.slice(5,7)-1,days=new Date(y,m+1,0).getDate(),lead=(new Date(y,m,1).getDay()+6)%7,cells="",cnt=0;
     for(var k=0;k<lead;k++)cells+='<span class="cd e"></span>';
     for(var d=1;d<=days;d++){var key=ym+"-"+p2(d),L=by[key]||[];cnt+=L.length;
@@ -150,7 +159,8 @@ $$("[data-ncal]").forEach(function(box){
       '<div class="nc-g">'+["Mo","Di","Mi","Do","Fr","Sa","So"].map(function(w){return '<span class="cw">'+w+'</span>'}).join("")+cells+'</div>'+
       '<p class="nc-leg"><span class="st-neu">Neu</span><span class="st-bald">Bald</span><span class="st-geruecht">Gerücht</span></p></div>'+
       '<div class="nc-day" aria-live="polite">'+(list?'<h3>'+(+sel.slice(8))+'. '+MON[m]+'</h3>'+list.map(card).join(""):'<p class="muted">Tippe auf einen Tag mit Termin für die Details.</p>')+'</div></div>'+
-      (undated.length?'<details class="box"><summary>Ohne festes Datum ('+undated.length+')</summary><div class="nc-und">'+undated.map(card).join("")+'</div></details>':'');
+      fold("fest","Fest angekündigt, noch ohne Datum",undated.filter(function(n){return n.st!=="geruecht"}))+fold("ger","Gerüchte",undated.filter(function(n){return n.st==="geruecht"}));
+    $$("details[data-f]",box).forEach(function(d){d.addEventListener("toggle",function(){opn[d.dataset.f]=d.open})});
     $$("[data-m]",box).forEach(function(b){b.addEventListener("click",function(){var t=new Date(y,m+ +b.dataset.m,1);ym=t.getFullYear()+"-"+p2(t.getMonth()+1);draw();slide(".nc-g",+b.dataset.m*28,0);slide(".nc-day",0,10)})});
     $$("[data-d]",box).forEach(function(b){b.addEventListener("click",function(){sel=b.dataset.d;draw();slide(".nc-day",0,14);if(window.matchMedia("(max-width:860px)").matches){var c=$(".nc-day",box);if(c)c.scrollIntoView({behavior:RED?"auto":"smooth",block:"nearest"})}})})}
   draw();

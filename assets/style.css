@@ -396,6 +396,13 @@ footer.foot{margin-top:72px;background:var(--soft);border-top:1px solid var(--li
 /* Rangliste: auf dem Handy erst Top 10, Rest aufklappbar */
 .rr.fold{display:none}
 .rl-more{display:flex;width:100%;margin-top:12px}.rl-more[hidden]{display:none}
+/* Handy: gekürzte Blöcke (data-fold) */
+.fo-more{display:none}
+@media (max-width:760px){.folded>.fo{display:none!important}.fo-more{display:flex;width:100%;margin-top:12px}}
+/* Vergleichs-Übersicht: eine Klappzeile je Rangliste */
+.dgrp{padding-top:28px;padding-bottom:0}.dgrp h2{font-size:20px;margin:0}.dgrp details.box{margin-top:10px}
+details.box>summary .num{margin-left:auto;color:var(--muted);font-weight:500;font-size:14px}
+.dgrp .more{display:inline-block;margin-top:14px}
 /* News-Kalender (Startseite) */
 .nc{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:start}
 @media (max-width:860px){.nc{grid-template-columns:1fr}}

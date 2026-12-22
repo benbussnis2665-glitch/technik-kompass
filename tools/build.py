@@ -407,7 +407,7 @@ def build_product(g, p):
 {f'<p class="muted small" style="margin:16px 0 0">Grundlage: {e(dq.get("basis",""))}. {e(dq.get("note",""))}</p>' if dq else ''}</div>
 <div style="display:grid;gap:16px">{chart}<div class="card"><h3>In der Rangliste</h3><p class="small muted" style="margin:0 0 12px">Teilnoten von 1 bis 10, gewichtet wie in der <a href="{g['_url']}#methode">Formel für {e(t)}</a>.</p><a class="btn ghost sm" href="{g['_url']}">Alle {len(order)} {e(t)} ansehen</a></div></div></div></section>
 {('<section class="sec wrap" id="tests"><div class="two"><div class="card"><h3>Was Tests sagen</h3><ul class="tests">' + ''.join(tests) + '</ul></div>' + (('<div class="card"><h3>Videos</h3><ul class="vids">' + vids + '</ul></div>') if vids else '') + '</div></section>') if tests else ''}
-{('<section class="sec wrap" id="daten"><div class="sec-h"><h2>Technische Daten</h2></div><div class="spec">' + spec + '</div></section>') if spec else ''}
+{('<section class="sec wrap" id="daten"><div class="sec-h"><h2>Technische Daten</h2></div><div class="spec" data-fold="10" data-more="Alle technischen Daten anzeigen">' + spec + '</div></section>') if spec else ''}
 <section class="sec wrap" id="alternativen"><div class="sec-h"><div><h2>Direkt daneben in der Rangliste</h2><p>Ähnlich gute Geräte zum Vergleichen.</p></div><a class="more" href="{g['_url']}">Ganze Rangliste</a></div>
 <div class="grid">{''.join(product_card(g, x) for x in neigh)}</div>{('<h3 style="margin:28px 0 12px">Direkte Vergleiche</h3><div class="chips">' + vs + '</div>') if vs else ''}</section>
 <div class="wrap">{DISCLOSURE}</div>"""
@@ -465,8 +465,15 @@ def build_duel(g, a, b):
 def build_duel_index():
     by = {}
     for g, a, b, u in DUELS: by.setdefault(g["id"], []).append((a, b, u))
-    secs = "".join(f'<section class="sec wrap"><div class="sec-h"><h2>{e(gtitle(GBYID[gid]))}</h2><a class="more" href="{GBYID[gid]["_url"]}">Rangliste</a></div><div class="chips">' + "".join(
-        f'<a href="{u}">{e(a["_full"])} vs. {e(b["_full"])}</a>' for a, b, u in lst) + "</div></section>" for gid, lst in by.items())
+    def box(g):
+        lst = by[g["id"]]
+        links = "".join(f'<a href="{u}">{e(a["_full"])} vs. {e(b["_full"])}</a>' for a, b, u in lst)
+        return (f'<details class="box"><summary>{e(gtitle(g))}<span class="num">{len(lst)}</span></summary>'
+                f'<div><div class="chips">{links}</div><a class="more" href="{g["_url"]}">Zur Rangliste</a></div></details>')
+    secs = ""
+    for s in DATA["sections"]:
+        gs = [g for g in groups_of(s["id"]) if g["id"] in by]
+        if gs: secs += f'<section class="sec wrap dgrp"><h2>{e(s["n"])}</h2>{"".join(map(box, gs))}</section>'
     page("/vergleich/", f"Geräte-Vergleiche: Welches ist besser? | {CFG['site_name']}",
          "Direkte Duelle der besten Handys, Kopfhörer, Laptops, Fernseher und mehr. Teilnoten, Preise und Daten nebeneinander.",
          f'<div class="wrap"><header class="phead" style="grid-template-columns:1fr"><div><p class="kicker">Vergleiche</p><h1>Welches ist besser?</h1><p class="lead">Die Top-Geräte jeder Rangliste im direkten Duell, mit Teilnoten, Preisen und Daten nebeneinander.</p></div></header></div>{secs}',
@@ -476,10 +483,12 @@ def build_duel_index():
 def build_section(s):
     gs = groups_of(s["id"])
     n = sum(len(g["products"]) for g in gs)
+    # Viele Ranglisten: am Handy zeigt jede erst nur Platz 1
+    fold = ' data-fold="1" data-more="Platz 2 und 3 anzeigen"' if len(gs) > 3 else ""
     blocks = []
     for g in gs:
         blocks.append(f'<section class="sec wrap"><div class="sec-h"><div><h2>{e(gtitle(g))}</h2><p>{len(g["products"])} Geräte in der Rangliste</p></div><a class="more" href="{g["_url"]}">Ganze Rangliste</a></div>'
-                      f'<div class="podium">{"".join(product_card(g, p, first=(i == 0)) for i, p in enumerate(g["_order"][:3]))}</div></section>')
+                      f'<div class="podium"{fold}>{"".join(product_card(g, p, first=(i == 0)) for i, p in enumerate(g["_order"][:3]))}</div></section>')
     chips = "".join(f'<a href="{g["_url"]}">{e(gtitle(g))} <span class="num">{len(g["products"])}</span></a>' for g in gs)
     page(f"/{s['id']}/", f"{s['n']} {YEAR}: die besten Geräte im Vergleich | {CFG['site_name']}",
          f"{s['n']}: {s.get('d','')}. Ranglisten mit offener Formel, aktuelle Preise und Vergleiche.",
