@@ -194,7 +194,7 @@ def price_tip(ps, link=False):
     if not ps: return ""
     lo = min(map(real_price, ps)); best = [p for p in ps if real_price(p) == lo]
     old = price_old(best[0]) if len(best) == 1 else "".join(price_old(p) for p in best[:1])
-    s = f'<b>Preis-Tipp:</b> {names(best, link)} für {"je " if len(best) > 1 else ""}ca. {eur(lo)}'
+    s = f' <b>Preis-Tipp:</b> {names(best, link)} für {"je " if len(best) > 1 else ""}ca. {eur(lo)}'
     if is_import(best[0]):
         s += " (China-Import, geschätzt mit Einfuhr und Versand)"
         de = [p for p in ps if not is_import(p)]
