@@ -8,15 +8,18 @@ Statische Website aus den Daten des Technik Kompass. Jede Rangliste, jedes Gerä
 |---|---|
 | `config.json` | Domain, Amazon-Partner-Tag, Impressum-Angaben |
 | `links.json` | Optional: feste Amazon-ASIN oder fertiger Partner-Link pro Gerät |
-| `tiktok.json` | Produkte für die Seite „Aus den Videos“ (`/tiktok/`) |
+| `tiktok.json` | Produkte für die Seite „Aus den Videos“ (`/tiktok/`). Feld `trotzdem`: warum ein schwächer platziertes Gerät gezeigt wird. Dann erscheint daneben automatisch die bestplatzierte Alternative |
 | `src/data.json` | Gerätedaten aus der Original-Seite |
 | `src/scores.json` | Wertungen, mit `tools/scores.js` aus der Original-Seite berechnet |
+| `src/calc.json` | Rechenweg je Gerät (Unterpunkte, Messwert, Quelle, Gewicht), schreibt `tools/scores.js` mit. Passt er nicht zu `scores.json`, bricht der Build ab |
 | `src/original.html` | Die interaktive Original-Seite, läuft unter `/app/` |
 | `src/app-video/` | Dreh-Videos der Top-Handys aus dem Artifact (`assets/video/` dort), landen unter `/app/assets/video/`. Neues Video im Artifact: hier mit ablegen |
 | `assets/gen/` | Gerätebilder, mit `tools/visuals.js` aus der Original-Seite erzeugt (nicht von Hand ändern) |
 | `assets/style.css`, `assets/site.js` | Design und kleine Helfer (3D-Drehen, Suche, Sortieren) |
 | `assets/fx.js` | Bedien-Effekte (magnetische Buttons, Klick-Welle, Funken), auch in `/app/` eingebunden. Bei „Bewegung reduzieren“ aus |
 | `tools/visuals.js` | Erzeugt `assets/gen/` (braucht Playwright mit Chromium) |
+| `tools/app_shell.py` | Passt `/app/` beim Bauen an die Hauptseite an: Kopfzeile, Farben, Gleichstand, vergangene Termine. `src/original.html` bleibt unverändert |
+| `tools/veraltet.py` | Regeln und Liste für vergangene Termine und Preise älter als 30 Tage |
 | `tools/build.py` | Baut alles nach `dist/` |
 
 ## Bauen

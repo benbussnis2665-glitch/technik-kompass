@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
 """Baut die statische Technik-Kompass-Website nach dist/.
 
-Eingaben: src/data.json (Gerätedaten), src/scores.json (Wertungen, mit tools/scores.js
-aus der Original-Seite berechnet), config.json, links.json, tiktok.json.
+Eingaben: src/data.json (Gerätedaten), src/scores.json (Wertungen) und src/calc.json (Rechenweg),
+beide mit tools/scores.js aus der Original-Seite berechnet, dazu config.json, links.json, tiktok.json.
 Aufruf: python3 tools/build.py
 """
-import html, json, os, re, shutil, itertools
-from urllib.parse import quote_plus
+import datetime, html, json, os, re, shutil, itertools, sys
+from urllib.parse import quote_plus, urljoin
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 J = lambda p: json.load(open(os.path.join(ROOT, p), encoding="utf-8"))
 DATA, SCORES, CFG, LINKS, TIKTOK = J("src/data.json"), J("src/scores.json"), J("config.json"), J("links.json"), J("tiktok.json")
+CALC = J("src/calc.json")
 DIST = os.path.join(ROOT, "dist")
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import veraltet, app_shell
+TODAY = datetime.date.today()
 # Stand kommt als JJJJ-MM-TT oder TT.MM.JJJJ, angezeigt und gerechnet wird mit TT.MM.JJJJ
 CFG["updated"] = re.sub(r"^(\d{4})-(\d{2})-(\d{2})$", r"\3.\2.\1", CFG["updated"])
 DOMAIN = CFG["domain"].rstrip("/")
@@ -56,9 +60,16 @@ for g in GROUPS:
     sc = SCORES[g["id"]]
     g["_cats"] = sc["cats"]
     used = set()
+    calc = CALC.get(g["id"], {"items": []})
+    if [x["n"] for x in sc["items"]] != [p["n"] for p in g["products"]] or [x["n"] for x in calc["items"]] != [p["n"] for p in g["products"]]:
+        raise SystemExit(f"{g['id']}: src/scores.json oder src/calc.json passt nicht zu data.json. Erst node tools/scores.js laufen lassen.")
+    g["_calc"] = calc
     for i, p in enumerate(g["products"]):
         p["_i"] = i
         p["_tot"] = sc["items"][i]["tot"]
+        p["_x"] = sc["items"][i]["x"]  # ungerundet, für Rang und Gleichstand
+        p["_calc"] = calc["items"][i]["c"]
+        p["_est"] = any(s.get("e") for c in p["_calc"] for s in c["s"]) or "geschätzt" in ((p.get("dq") or {}).get("basis") or "")
         p["_ca"] = sc["items"][i]["ca"]
         p["_full"] = full_name(g, p)
         sl = slug(p["_full"]) or f"geraet-{i}"
@@ -67,9 +78,12 @@ for g in GROUPS:
         p["_slug"] = sl
         p["_key"] = f"{g['id']}/{sl}"
         p["_url"] = f"/{g['sect']}/{g['id']}/{sl}/"
-    order = sorted(g["products"], key=lambda p: -p["_tot"])
+    order = sorted(g["products"], key=lambda p: -p["_x"])
     for r, p in enumerate(order, 1): p["_rank"] = r
     g["_order"] = order
+    # Gleichstand: alle Geräte, die weniger als 1 Punkt hinter Platz 1 liegen (ungerundet)
+    lead = [p for p in order if order[0]["_x"] - p["_x"] < 1]
+    g["_tie"] = lead if len(lead) > 1 else []
     g["_url"] = f"/{g['sect']}/{g['id']}/"
 
 def groups_of(sid): return [g for g in GROUPS if g["sect"] == sid]
@@ -131,29 +145,12 @@ DISCLOSURE = ('<p class="disc">* Werbung: Partner-Link. Kaufst du darüber, beko
               + ('Als Amazon-Partner verdiene ich an qualifizierten Verkäufen. ' if TAG else '')
               + '<a href="/werbung/">Mehr dazu</a></p>') if TAG else ''
 
-def _ymd(s):
-    m = re.match(r"(\d{4})-(\d{2})-(\d{2})$", s or "")
-    return (int(m[1]), int(m[2]), int(m[3])) if m else None
-
-def price_date(p):
-    """Jüngstes Preisdatum aus ph und den Datumsangaben in pn (TT.MM.JJJJ)."""
-    ds = [_ymd(x[0]) for x in (p.get("ph") or []) if x and isinstance(x[0], str)]
-    ds += [(int(y), int(mo), int(d)) for d, mo, y in re.findall(r"\b(\d{1,2})\.(\d{1,2})\.(20\d\d)\b", p.get("pn") or "")]
-    ds = [x for x in ds if x]
-    return max(ds) if ds else None
-
-def _days(a, b):
-    import datetime
-    return (datetime.date(*b) - datetime.date(*a)).days
-
-_STAND = tuple(int(x) for x in reversed(CFG["updated"].split("."))) if re.match(r"\d{2}\.\d{2}\.\d{4}$", CFG.get("updated", "")) else None
-
 def price_old(p):
-    """Hinweis, wenn der Preis älter als 30 Tage ist (relativ zum Stand der Daten)."""
-    d = price_date(p)
-    if not d or not _STAND or _days(d, _STAND) <= 30:
-        return ""
-    return f'<small class="pold">Preis vom {d[2]:02d}.{d[1]:02d}. – evtl. veraltet</small>'
+    """Hinweis, wenn der Preis älter als 30 Tage ist. Der Hinweis steht immer im HTML und wird von
+    site.js eingeblendet, sobald die Frist abläuft, auch wenn die Seite länger nicht neu gebaut wurde."""
+    d = veraltet.price_date(p)
+    if not d: return ""
+    return f'<small class="pold" data-pd="{d.isoformat()}"{"" if veraltet.price_is_old(p, TODAY) else " hidden"}>Preis vom {d:%d.%m.%Y}, veraltet</small>'
 
 def price_line(p):
     if p.get("mp") is None:
@@ -167,15 +164,61 @@ def note_of(v):
     g = round((6 - 5 * v / 100) * 10) / 10
     return num(g), ("sehr gut" if g <= 1.5 else "gut" if g <= 2.5 else "befriedigend" if g <= 3.5 else "ausreichend")
 
+EST_T = "Teile der Wertung sind geschätzt. Welche, steht im Rechenweg auf der Geräteseite."
+def est(p):
+    """Sichtbarer Hinweis neben der Punktzahl, wenn Teile der Wertung geschätzt sind."""
+    return f'<small class="est" title="{EST_T}">≈ teils geschätzt</small>' if p["_est"] else ""
+
 def sc(p, small=True):
     v = p["_tot"]
-    return f'<span class="sc{" sm" if small else ""} t{tier(v)}" title="{num(v)} von 100 Punkten">{round(v)}</span>'
+    return f'<span class="scw"><span class="sc{" sm" if small else ""} t{tier(v)}" title="{num(v)} von 100 Punkten">{round(v)}</span>{est(p)}</span>'
 
 def medal(r):
     return f'<span class="medal m{r}">{r}</span>' if r <= 3 else f'<span class="medal">{r}</span>'
 
+# ---------- Gleichstand an der Spitze ----------
+TIE = "Gleichauf an der Spitze"
+def names(ps, link=False):
+    ns = [f'<a href="{p["_url"]}">{e(p["_full"])}</a>' if link else e(p["_full"]) for p in ps]
+    return ns[0] if len(ns) == 1 else ", ".join(ns[:-1]) + " und " + ns[-1]
+
+def is_import(p): return (p.get("fx") or {}).get("eu") == 0
+def is_gone(p): return p.get("mp") is None or (p.get("pn") or "").startswith("Nicht mehr regulär im Handel")
+def real_price(p):
+    """Preis für den Vergleich. China-Importe wie im Berater mit rund 25 % Aufschlag (Einfuhr, Versand)."""
+    return round(p["mp"] * 1.25 / 10) * 10 if is_import(p) else p["mp"]
+
+def price_tip(ps, link=False):
+    """Preis-Tipp: das günstigste Gerät der Gruppe. Ist das nur ein China-Import, steht das günstigste mit deutschem Preis dabei."""
+    ps = [p for p in ps if not is_gone(p)]
+    if not ps: return ""
+    lo = min(map(real_price, ps)); best = [p for p in ps if real_price(p) == lo]
+    old = price_old(best[0]) if len(best) == 1 else "".join(price_old(p) for p in best[:1])
+    s = f'<b>Preis-Tipp:</b> {names(best, link)} für {"je " if len(best) > 1 else ""}ca. {eur(lo)}'
+    if is_import(best[0]):
+        s += " (China-Import, geschätzt mit Einfuhr und Versand)"
+        de = [p for p in ps if not is_import(p)]
+        if de:
+            lo2 = min(p["mp"] for p in de); b2 = [p for p in de if p["mp"] == lo2]
+            s += f'. Mit deutschem Preis am günstigsten: {names(b2, link)} für ca. {eur(lo2)}'
+            old = price_old(b2[0])
+    return s + "." + old
+
+def top_label(g): return TIE if g["_tie"] else "Testsieger"
+
+def tie_text(g, link=False):
+    """Hinweistext für Gleichstand: alle betroffenen Geräte und der Preis-Tipp."""
+    return (f'<span>{names(g["_tie"], link)} trennt weniger als 1 Punkt.</span><span>{price_tip(g["_tie"], link)}</span>') if g["_tie"] else ""
+
+def tie_box(g):
+    """Kasten für Übersichtsseiten, nur bei Gleichstand."""
+    return f'<div class="tiebox"><b>≈ {TIE}</b>{tie_text(g, True)}</div>' if g["_tie"] else ""
+
+def rank_text(g, p):
+    return f'Platz {p["_rank"]}' + (" (gleichauf)" if p in g["_tie"] else "")
+
 # ---------- Layout ----------
-CSS_V = "7"
+CSS_V = "8"
 ICON_SEARCH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>'
 
 def page(path, title, desc, body, crumbs=None, jsonld=None, noindex=False, sect=None, back=None, after="", img=None):
@@ -209,7 +252,7 @@ def page(path, title, desc, body, crumbs=None, jsonld=None, noindex=False, sect=
 <main id="inhalt"><div class="wrap">{bc}{back or ''}</div>{body}</main>
 {after}
 <footer class="foot"><div class="foot-in">
-<div><a class="logo" href="/"><i><img src="/assets/icon.svg" width="20" height="20" alt=""></i><span>{e(CFG['site_name'])}</span></a><p>Unabhängige Geräte-Ranglisten mit offener Formel. Jede Wertung lässt sich nachrechnen. Stand {e(CFG['updated'])}.</p></div>
+<div><a class="logo" href="/"><i><img src="/assets/icon.svg" width="20" height="20" alt=""></i><span>{e(CFG['site_name'])}</span></a><p>Unabhängige Geräte-Ranglisten mit offener Formel. {HONEST} Stand {e(CFG['updated'])}.</p></div>
 <div><h4>Beliebt</h4><a href="/handys/handys/">Beste Handys</a><a href="/kopfhoerer/in-ear/">Beste In-Ear-Kopfhörer</a><a href="/laptops/laptops/">Beste Laptops</a><a href="/tv/tvs/">Beste Fernseher</a></div>
 <div><h4>Werkzeuge</h4><a href="/app/#test">Persönlicher Berater</a><a href="/vergleich/">Vergleiche</a><a href="/methode/">So wird bewertet</a><a href="/tiktok/">Aus den Videos</a></div>
 <div><h4>Rechtliches</h4><a href="/impressum/">Impressum</a><a href="/datenschutz/">Datenschutz</a><a href="/werbung/">Werbung &amp; Partner-Links</a></div>
@@ -224,6 +267,11 @@ def page(path, title, desc, body, crumbs=None, jsonld=None, noindex=False, sect=
 
 SITEMAP = []
 
+# Anteil der Einzelpunkte, die aus einem Messwert oder Datenblattwert berechnet sind
+_all = [s["k"] for g in GROUPS for i in g["_calc"]["items"] for c in i["c"] for s in c["s"]]
+PCT_CALC = round(sum(k in "ma" for k in _all) / len(_all) * 100)
+HONEST = f"Der Rechenweg steht bei jedem Gerät. Rund {PCT_CALC} % der Einzelpunkte sind aus Mess- und Datenblattwerten berechnet, der Rest sind Testurteile oder Schätzungen."
+
 def bar(v, mx=10):
     pct = max(0, min(100, v / mx * 100))
     t = 1 if pct >= 85 else 2 if pct >= 70 else 3 if pct >= 55 else 4
@@ -233,10 +281,12 @@ def back_link(url, label):
     return f'<a class="back" href="{url}">← {e(label)}</a>'
 
 # ---------- Karten ----------
-def product_card(g, p, cat=False, rank=True, first=False):
+def product_card(g, p, cat=False, rank=True, first=False, top=False):
+    tie = f'<span class="tietx">{tie_text(g)}</span>' if top and g["_tie"] else ""
     return (f'<a class="pc{" first" if first else ""}" href="{p["_url"]}">{medal(p["_rank"]) if rank else ""}{pic(g, p)}'
             + (f'<span class="cat">{e(gtitle(g))}</span>' if cat else "")
-            + f'<b>{e(p["_full"])}</b>{sub_list(g, p)}<span class="row"><span class="pr">{price_line(p)}</span>{sc(p)}</span></a>')
+            + (f'<span class="toplb{" tie" if g["_tie"] else ""}">{top_label(g)}</span>' if top else "")
+            + f'<b>{e(p["_full"])}</b>{sub_list(g, p)}{tie}<span class="row"><span class="pr">{price_line(p)}</span>{sc(p)}</span></a>')
 
 def sub_list(g, p):
     """Teilwertungen als kurze Liste (Punkte von 10), für Karten."""
@@ -263,7 +313,8 @@ def build_group(g):
     h1 = f"Die besten {t} {YEAR}"
     top = order[:3]
     lead = (f"{len(order)} {t} im Vergleich, bewertet nach fester Formel aus Messwerten und Tests. "
-            f"Testsieger ist {top[0]['_full']} mit {round(top[0]['_tot'])} von 100 Punkten.")
+            + (f"{TIE}: {', '.join(p['_full'] for p in g['_tie'])}. Sie trennt weniger als 1 Punkt." if g["_tie"]
+               else f"Testsieger ist {top[0]['_full']} mit {num(top[0]['_tot'])} von 100 Punkten."))
     cats = g["_cats"]
     pf = g["profiles"][0]
     sw = sum(pf["w"]) or 1
@@ -276,7 +327,7 @@ def build_group(g):
         val = f'{p["_tot"] / mp * 100:.3f}' if mp else "0"
         rows.append(f'<li class="rr" data-r="{p["_rank"]}" data-p="{mp or ""}" data-v="{val}"><a href="{p["_url"]}"><span class="rk">{p["_rank"]}</span>{pic(g, p)}'
                     f'<span class="nm"><b>{e(p["_full"])}</b><small>{e(p.get("s",""))}{(" · " + str(p["y"])) if p.get("y") else ""}</small></span>'
-                    f'<span class="pr">{eur(mp) if mp else "–"}{(price_old(p) or "<small>ca. Marktpreis</small>") if mp else "<small>nicht im Handel</small>"}</span>{sc(p, False)}<span class="subs" style="--n:{len(cats)}" aria-label="Teilwertungen von 10">{mini}</span></a></li>')
+                    f'<span class="pr">{eur(mp) if mp else "–"}{(price_old(p) + ("" if veraltet.price_is_old(p, TODAY) else "<small data-mp>ca. Marktpreis</small>")) if mp else "<small>nicht im Handel</small>"}</span>{sc(p, False)}<span class="subs" style="--n:{len(cats)}" aria-label="Teilwertungen von 10">{mini}</span></a></li>')
     # Preis-Filter: sinnvolle Stufen aus den vorhandenen Preisen
     steps = []
     if len(prices) >= 5:
@@ -312,12 +363,18 @@ def build_group(g):
     others = [x for x in groups_of(g["sect"]) if x is not g]
     w = top[0]
     jump = '<a href="#top3">Top 3</a><a href="#rangliste">Rangliste</a>' + ('<a href="#wofuer">Am besten für</a>' if uses else '') + ('<a href="#vergleiche">Vergleiche</a>' if duels else '') + '<a href="#methode">So wird gewertet</a>'
+    if g["_tie"]:
+        win_box = (f'<div class="winner tie"><span class="tr" aria-hidden="true">≈</span><div><b>{TIE}</b>'
+                   + "".join(f'<span class="tr-i"><a href="{p["_url"]}">{e(p["_full"])}</a> · {num(p["_tot"], 2)} Punkte{" · ≈ teils geschätzt" if p["_est"] else ""} · {price_line(p)}</span>' for p in g["_tie"])
+                   + f'<span class="tip">{price_tip(g["_tie"], True)}</span></div></div>')
+    else:
+        win_box = f"""<div class="winner"><span class="tr" aria-hidden="true">🏆</span><div><b>Testsieger: {e(w['_full'])}</b><span>{num(w['_tot'])} von 100 Punkten{" · ≈ teils geschätzt" if w["_est"] else ""} · {price_line(w)}</span></div>{buy_buttons(w, True)}</div>"""
     body = f"""<div class="wrap"><header class="phead"><div><p class="kicker">{e(s['n'])} · Rangliste {YEAR}</p><h1>{e(h1)}</h1><p class="lead">{e(lead)}</p>
 <div class="facts"><span>{len(order)} Geräte</span><span>{len(cats)} Kategorien</span>{f'<span>{eur(prices[0])} bis {eur(prices[-1])}</span>' if prices else ''}<span>Stand {e(CFG['updated'])}</span></div></div>{group_art(g)}</header></div>
 <nav class="jump" aria-label="Abschnitte"><div class="wrap jump-in">{jump}</div></nav>
 <section class="sec wrap" id="top3"><div class="sec-h"><div><h2>Die Top 3</h2><p>Die drei Geräte mit den meisten Punkten.</p></div></div>
 <div class="podium">{''.join(product_card(g, p, first=(i == 0)) for i, p in enumerate(top))}</div>
-<div class="winner"><span class="tr" aria-hidden="true">🏆</span><div><b>Testsieger: {e(w['_full'])}</b><span>{round(w['_tot'])} von 100 Punkten · {price_line(w)}</span></div>{buy_buttons(w, True)}</div></section>
+{win_box}</section>
 <section class="sec wrap" id="rangliste"><div class="sec-h"><div><h2>Komplette Rangliste</h2><p>Sortiere nach Wertung, Preis oder Preis-Leistung. Tippe ein Gerät an für alle Details.</p></div></div>{ranking}
 <details class="box"><summary>Alle Teilnoten als Tabelle</summary><div><p class="small muted">Teilnoten von 1 bis 10. Die Gesamtpunkte gewichten sie wie unter „So wird gewertet“.</p>{table}</div></details></section>
 {uses}
@@ -330,7 +387,7 @@ def build_group(g):
     ld = {"@context": "https://schema.org", "@type": "ItemList", "name": h1, "itemListElement": [
         {"@type": "ListItem", "position": p["_rank"], "url": DOMAIN + p["_url"], "name": p["_full"]} for p in order[:10]]}
     page(g["_url"], f"{h1}: Rangliste & Vergleich | {CFG['site_name']}",
-         f"{h1} im Vergleich: {top[0]['_full']} vor {top[1]['_full'] if len(top)>1 else ''}. Offene Formel, aktuelle Preise, Stand {CFG['updated']}."[:158],
+         (f"{h1} im Vergleich: {', '.join(p['_full'] for p in g['_tie'])} gleichauf an der Spitze. " if g["_tie"] else f"{h1} im Vergleich: {top[0]['_full']} vor {top[1]['_full'] if len(top)>1 else ''}. ") + f"Offene Formel, aktuelle Preise, Stand {CFG['updated']}."[:158],
          body, crumbs=[("Start", "/"), (s["n"], f"/{s['id']}/"), (t, g["_url"])], jsonld=ld, sect=s["id"],
          img=("/assets/" + VIS["sections"][g["sect"]]) if g["sect"] in VIS["sections"] else None)
 
@@ -357,13 +414,54 @@ def price_chart(p):
 <polygon class="ar" points="{area}"/><polyline class="ln" points="{line}"/></svg>
 <div class="pleg"><span>{fd(d0)}: {eur(vs[0])}</span><span>{fd(d1)}: {eur(vs[-1])}</span></div><p class="small" style="margin:10px 0 0">{tr} · Tiefster Wert {eur(lo)}</p></div>"""
 
+# ---------- Rechenweg ----------
+def calc_html(g, p):
+    """Rechenweg je Kategorie aus src/calc.json. Gerechnet wird mit ungerundeten Werten, angezeigt gerundet."""
+    C = g["_calc"]; sw = sum(C["w"]) or 1
+    out, parts = [], []
+    for ci, (c, r) in enumerate(zip(C["cats"], p["_calc"])):
+        wsum = sum(w for _, w in c["subs"]) or 1
+        rows = []
+        for (n, w), s in zip(c["subs"], r["s"]):
+            ap = "≈ " if s.get("e") else ""
+            src = "keine Angabe"; val = "keine Angabe"; how = ""
+            if s["k"] == "m":
+                val = f'{ap}{de(s["m"])} {e(s["u"])}'.strip() + f'<small>{e(s["l"])}</small>'
+                if s.get("q"): src = f'<a href="{e(s["q"][1])}" rel="nofollow noopener" target="_blank">{e(s["q"][0])}</a>' if s["q"][1] else e(s["q"][0])
+                elif s.get("n"): src = e(s["n"])
+                how = ("Geschätzt: " if s.get("e") else "Formel: ") + e(s["txt"])
+            elif s["k"] == "a": val, src, how = "abgeleitet", "andere Unterpunkte", "Rechnung: " + e(s["txt"])
+            elif s["k"] == "f": how = ("Geschätzt: " if s.get("e") else "Fester Wert: ") + e(s["txt"])
+            else: how = ("Geschätzt: " + re.sub("^geschätzt ", "", e(s["txt"]))) if s.get("e") else "Testurteil ohne einzelnen Messwert"
+            rows.append(f'<tr><th scope="row">{e(n)}<small>{how}</small></th><td data-l="Messwert">{val}</td><td data-l="Quelle">{src}</td>'
+                        f'<td class="n" data-l="Messpunkte" data-v="{s["v"]}">{ap}{num(s["v"])}</td><td class="n" data-l="Gewicht" data-w="{w / wsum:.6f}">{de(w / wsum * 100)} %</td>'
+                        f'<td class="n" data-l="Ergebnis">{num(s["v"] * w / wsum, 2)}</td></tr>')
+        cw = C["w"][ci] / sw; e_ = any(s.get("e") for s in r["s"])
+        parts.append((c["n"], r["r"], cw))
+        if c["best"] is not None:
+            lin = 10 - (c["best"] - r["raw"]) * c["kk"]
+            norm = (f'<li><b>Marktvergleich</b> (bestes Gerät dieser Art = 10): 10 − ({num(c["best"], 3)} − {num(r["raw"], 3)}) × {num(c["kk"], 3)} = {num(min(10, lin), 2)}'
+                    + (f'. Unter 4 Punkten zählt nur der halbe Abstand: 4 − (4 − {num(lin, 2)}) ÷ 2 = {num(r["r"], 2)}' if lin < 4 else "") + (" (mindestens 1)" if lin < 4 and r["r"] <= 1 else "") + '</li>')
+        else: norm = ""
+        out.append(f'<details class="box calc" data-raw="{r["raw"]}" data-best="{c["best"]}" data-k="{c["kk"]}" data-r="{r["r"]}" data-cw="{cw:.6f}"><summary><span class="mrow"><span class="l">{e(c["n"])}<small>zählt {de(cw * 100)} %{" · ≈ teils geschätzt" if e_ else ""}</small></span><span class="v">{num(r["r"])}</span>{bar(r["r"])}</span></summary>'
+                   f'<div><table class="ct"><thead><tr><th>Unterpunkt</th><th>Messwert</th><th>Quelle</th><th class="n">Messpunkte</th><th class="n">Gewicht</th><th class="n">Ergebnis</th></tr></thead><tbody>{"".join(rows)}</tbody></table>'
+                   f'<ul class="cs"><li><b>Summe der Unterpunkte</b>: {num(r["raw"], 3)}</li>{norm}<li><b>Anteil an der Gesamtwertung</b>: {num(r["r"], 2)} × {de(cw * 100)} % × 10 = {num(r["r"] * cw * 10, 2)} Punkte</li></ul></div></details>')
+    total = " + ".join(f'{num(r * w * 10, 2)}' for _, r, w in parts)
+    return (f'<div class="calcs">{"".join(out)}</div><div class="card csum" data-tot="{p["_x"]}"><b>Gesamt: {total} = {num(p["_tot"], 2)} von 100 Punkten</b>'
+            f'<p>Oben auf der Seite steht der gerundete Wert {round(p["_tot"])}. Gerechnet wird mit ungerundeten Zahlen, deshalb kann beim Nachrechnen die letzte Stelle abweichen.</p>'
+            f'<p>≈ heißt geschätzt. „Testurteil“ heißt: Für diesen Punkt ist kein einzelner Messwert hinterlegt, die Einstufung beruht auf Tests und Datenblatt. Alle Quellen der Liste stehen unter <a href="{g["_url"]}#methode">So wird gewertet</a>.</p></div>')
+
+def de(v):
+    """Zahl in deutscher Schreibweise ohne überflüssige Nullen."""
+    s = f"{v:,.3f}".rstrip("0").rstrip(".") if isinstance(v, float) else f"{v:,}"
+    return s.replace(",", "X").replace(".", ",").replace("X", ".")
+
 # ---------- Geräteseite ----------
 def build_product(g, p):
     s = SECT[g["sect"]]
     t = gtitle(g)
     order = g["_order"]
-    cats = "".join(f'<div class="mrow"><span class="l">{e(c)}</span><span class="v">{num(p["_ca"][ci])}</span>{bar(p["_ca"][ci])}</div>'
-                   for ci, c in enumerate(g["_cats"]))
+    calc = calc_html(g, p)
     spec = "".join(f'<div><span>{e(k)}</span><span>{e(v)}</span></div>' for k, v in (p.get("sp") or {}).items() if v not in ("–", "", None))
     de = p.get("de")
     tests = []
@@ -372,8 +470,8 @@ def build_product(g, p):
         tests.append(f'<li><span>{e(sw.get("src","Stiftung Warentest"))}</span><span class="v">{e(sw.get("w",""))}{(" (" + num(sw["n"]) + ")") if sw.get("n") is not None else ""}</span>'
                      f'<small>{e(sw.get("h",""))} · <a href="{e(sw["u"])}" rel="nofollow noopener" target="_blank">Quelle</a></small></li>')
     if de and "n" in de:
-        tests.append(f'<li><span>Deutsche Testnote <small style="display:inline">(Schnitt aus {de.get("c","?")} Tests)</small></span><span class="v">{num(de.get("n"))} · {e(de.get("w",""))}</span>'
-                     f'<small><a href="{e(de["u"])}" rel="nofollow noopener" target="_blank">testberichte.de</a></small></li>')
+        tests.append(f'<li><span>Deutsche Testnote <small style="display:inline">({f"Schnitt aus {de['c']} Tests" if de.get("c") else "Schnitt, Zahl der Tests: keine Angabe"})</small></span><span class="v">{num(de.get("n"))} · {e(de.get("w",""))}</span>'
+                     f'<small><a href="{e(urljoin("https://www.testberichte.de/", de["u"]))}" rel="nofollow noopener" target="_blank">testberichte.de</a></small></li>')
         for m in de.get("m", [])[:5]: tests.append(f'<li><span>{e(m[0])}</span><span class="v">{e(m[1])}</span></li>')
     for x in (p.get("ext") or [])[:6]:
         tests.append(f'<li><span>{e(x[0])}</span><span class="v">{e(x[1])}</span><small><a href="{e(x[2])}" rel="nofollow noopener" target="_blank">Test lesen</a></small></li>')
@@ -388,32 +486,34 @@ def build_product(g, p):
     pn = p.get("pn", "")
     h1 = p["_full"]
     v = p["_tot"]
+    lead_box = (f'<div class="tiebox"><b>≈ {TIE}</b>{tie_text(g, True)}</div>' if p in g["_tie"]
+                else '<div class="tiebox win"><b>🏆 Testsieger</b><span>Mindestens 1 Punkt Vorsprung vor Platz 2.</span></div>' if p["_rank"] == 1 and len(order) > 1 else "")
     ng, nl = note_of(v)
     uv, mp = p.get("uvp"), p.get("mp")
     save = f'<span class="save">{round((1 - mp / uv) * 100)} % unter UVP</span>' if uv and mp and mp < uv * 0.97 else ""
     is3d = (vis(g, p) or {}).get("kind") == "3d"
-    stage = (f'<div class="stage"><span class="rk">{medal(p["_rank"])}Platz {p["_rank"]} von {len(order)}</span>{spinner(g, p)}'
+    stage = (f'<div class="stage"><span class="rk">{medal(p["_rank"])}{rank_text(g, p)} von {len(order)}</span>{spinner(g, p)}'
              + (f'<span class="hint">{DRAG} Ziehen zum Drehen</span>' if is3d else "") + '</div>')
     chart = price_chart(p)
     jump = '<a href="#wertung">Wertung</a>' + ('<a href="#tests">Tests</a>' if tests else '') + ('<a href="#daten">Daten</a>' if spec else '') + '<a href="#alternativen">Alternativen</a>'
     body = f"""<div class="wrap"><section class="pd">{stage}
 <div class="pinfo"><p class="kicker">{e(t)}</p><h1>{e(h1)}</h1><p class="sub">{e(p.get('s',''))}{(' · ' + str(p['y'])) if p.get('y') else ''}</p>
 <div class="scorebox"><div class="ring t{tier(v)}" style="--p:{v:.1f}"><div><b class="num">{round(v)}</b><span>von 100</span></div></div>
-<p><b>Note {ng} ({nl})</b>Platz {p['_rank']} von {len(order)} {e(t)}. <a href="#wertung">So setzt sich die Wertung zusammen</a></p></div>
+<p><b>Note {ng} ({nl})</b>{est(p)}{rank_text(g, p)} von {len(order)} {e(t)}. <a href="#wertung">So setzt sich die Wertung zusammen</a></p></div>{lead_box}
 <div class="buybox"><div class="pr">{f'<b class="num">{eur(mp)}</b>' if mp else '<b>Nicht im Handel</b>'}{f'<s class="num">UVP {eur(uv)}</s>' if uv and mp and mp < uv else ''}{save}{price_old(p) if mp else ''}</div>
 {f'<p class="src">Varianten: {e(var)}</p>' if var else ''}{buy_buttons(p)}<p class="src">{e(pn)}</p></div></div></section></div>
 <nav class="jump" aria-label="Abschnitte"><div class="wrap jump-in">{jump}</div></nav>
-<section class="sec wrap" id="wertung"><div class="two"><div class="card"><h3>Bewertung im Detail</h3><div class="metric">{cats}</div>
-{f'<p class="muted small" style="margin:16px 0 0">Grundlage: {e(dq.get("basis",""))}. {e(dq.get("note",""))}</p>' if dq else ''}</div>
-<div style="display:grid;gap:16px">{chart}<div class="card"><h3>In der Rangliste</h3><p class="small muted" style="margin:0 0 12px">Teilnoten von 1 bis 10, gewichtet wie in der <a href="{g['_url']}#methode">Formel für {e(t)}</a>.</p><a class="btn ghost sm" href="{g['_url']}">Alle {len(order)} {e(t)} ansehen</a></div></div></div></section>
+<section class="sec wrap" id="wertung"><div class="sec-h"><div><h2>Rechenweg der Wertung</h2><p>Tippe eine Kategorie an: Unterpunkte, Messwerte, Quellen und Gewichte.</p></div></div>{calc}
+{f'<p class="muted small" style="margin:16px 0 0">Grundlage: {e(dq.get("basis",""))}. {e(dq.get("note",""))}</p>' if dq else ''}
+<div class="two" style="margin-top:20px">{chart}<div class="card"><h3>In der Rangliste</h3><p class="small muted" style="margin:0 0 12px">Teilnoten von 1 bis 10, gewichtet wie in der <a href="{g['_url']}#methode">Formel für {e(t)}</a>.</p><a class="btn ghost sm" href="{g['_url']}">Alle {len(order)} {e(t)} ansehen</a></div></div></section>
 {('<section class="sec wrap" id="tests"><div class="two"><div class="card"><h3>Was Tests sagen</h3><ul class="tests">' + ''.join(tests) + '</ul></div>' + (('<div class="card"><h3>Videos</h3><ul class="vids">' + vids + '</ul></div>') if vids else '') + '</div></section>') if tests else ''}
 {('<section class="sec wrap" id="daten"><div class="sec-h"><h2>Technische Daten</h2></div><div class="spec" data-fold="10" data-more="Alle technischen Daten anzeigen">' + spec + '</div></section>') if spec else ''}
 <section class="sec wrap" id="alternativen"><div class="sec-h"><div><h2>Direkt daneben in der Rangliste</h2><p>Ähnlich gute Geräte zum Vergleichen.</p></div><a class="more" href="{g['_url']}">Ganze Rangliste</a></div>
 <div class="grid">{''.join(product_card(g, x) for x in neigh)}</div>{('<h3 style="margin:28px 0 12px">Direkte Vergleiche</h3><div class="chips">' + vs + '</div>') if vs else ''}</section>
 <div class="wrap">{DISCLOSURE}</div>"""
-    after = (f'<div class="sticky-buy"><div><b>{e(h1)}</b><span>{round(v)} Punkte · {eur(mp) if mp else "nicht im Handel"}</span></div>'
+    after = (f'<div class="sticky-buy"><div><b>{e(h1)}</b><span>{round(v)} Punkte{" (≈)" if p["_est"] else ""} · {eur(mp) if mp else "nicht im Handel"}</span></div>'
              f'<a class="btn sm{" amz" if amazon_url(p) else ""}" href="{e(amazon_url(p) or idealo_url(p))}" rel="{"sponsored " if amazon_url(p) else ""}nofollow noopener" target="_blank">{"Bei Amazon*" if amazon_url(p) else "Preise"}</a></div>')
-    desc = (f"{h1} im Test-Vergleich: {round(v)} von 100 Punkten, Platz {p['_rank']} von {len(order)} {t}. "
+    desc = (f"{h1} im Test-Vergleich: {round(v)} von 100 Punkten, {rank_text(g, p)} von {len(order)} {t}. "
             + (f"Preis ca. {eur(mp)}. " if mp else "") + "Stärken, Daten und Testnoten.")[:158]
     vv = vis(g, p)
     page(p["_url"], f"{h1}: Test, Wertung & Preis | {CFG['site_name']}", desc, body,
@@ -423,16 +523,18 @@ def build_product(g, p):
 # ---------- Duelle ----------
 def duel_pairs(g):
     if len(g["products"]) < 4: return []
-    return list(itertools.combinations(g["_order"][:5], 2))
+    # Reihenfolge nach gerundeten Punkten: Daran hängen die Adressen der Vergleichsseiten, sie sollen sich nicht ändern
+    return list(itertools.combinations(sorted(g["products"], key=lambda p: -p["_tot"])[:5], 2))
 
 def duel_url(a, b): return f"/vergleich/{a['_slug']}-vs-{b['_slug']}/"
 
 DUELS = []
 def build_duel(g, a, b):
     t = gtitle(g)
-    win = a if a["_tot"] >= b["_tot"] else b
+    win = a if a["_x"] >= b["_x"] else b
     lose = b if win is a else a
-    diff = win["_tot"] - lose["_tot"]
+    diff = win["_x"] - lose["_x"]
+    tie = diff < 1; both_top = tie and a in g["_tie"] and b in g["_tie"]
     rows = "".join(
         f'<tr><th scope="row">{e(c)}</th><td class="n{" best" if a["_ca"][ci] > b["_ca"][ci] else ""}">{num(a["_ca"][ci])}</td>'
         f'<td class="n{" best" if b["_ca"][ci] > a["_ca"][ci] else ""}">{num(b["_ca"][ci])}</td></tr>' for ci, c in enumerate(g["_cats"]))
@@ -441,18 +543,19 @@ def build_duel(g, a, b):
     better_a = [c for ci, c in enumerate(g["_cats"]) if a["_ca"][ci] - b["_ca"][ci] >= 0.5]
     better_b = [c for ci, c in enumerate(g["_cats"]) if b["_ca"][ci] - a["_ca"][ci] >= 0.5]
     def why(x, lst): return f"<li><b>{e(x['_full'])}</b> ist klar besser bei: {e(', '.join(lst))}.</li>" if lst else ""
-    verdict = ("Beide liegen fast gleichauf, entscheide nach Preis und dem, was dir wichtig ist." if diff < 1.5
-               else f"{win['_full']} gewinnt mit {round(win['_tot'])} zu {round(lose['_tot'])} Punkten.")
+    verdict = (f"{TIE if both_top else 'Gleichauf'}: {num(a['_tot'], 2)} zu {num(b['_tot'], 2)} Punkte, weniger als 1 Punkt Unterschied." if tie
+               else f"{win['_full']} gewinnt mit {num(win['_tot'])} zu {num(lose['_tot'])} Punkten.")
     h1 = f"{a['_full']} vs. {b['_full']}"
     def vc(x):
-        w = x is win and diff >= 1.5
+        w = x is win and not tie
         return (f'<div class="vc{" win" if w else ""}">{"<span class=wl>Gewinner</span>" if w else ""}<a href="{x["_url"]}">{pic(g, x, lazy=False)}</a><a href="{x["_url"]}"><b>{e(x["_full"])}</b></a>'
-                f'{sc(x, False)}<span class="small muted">Platz {x["_rank"]} · {price_line(x)}</span>{buy_buttons(x, True)}</div>')
+                f'{sc(x, False)}<span class="small muted">{rank_text(g, x)} · {price_line(x)}</span>{buy_buttons(x, True)}</div>')
     body = f"""<div class="wrap"><header class="phead" style="grid-template-columns:1fr"><div><p class="kicker">Vergleich · {e(t)}</p><h1>{e(h1)}</h1><p class="lead">{e(verdict)}</p></div></header>
 <section class="vs" style="margin-top:20px">{vc(a)}<div class="mid"><span>vs.</span></div>{vc(b)}</section>
+{f'<div class="tiebox"><b>≈ {TIE if both_top else "Gleichauf"}</b><span>{names([a, b])} trennt weniger als 1 Punkt.</span><span>{price_tip([a, b], True)}</span></div>' if tie else ''}
 {('<section class="sec"><div class="verdict"><b>Kurz gesagt</b><ul class="notes">' + why(a, better_a) + why(b, better_b) + '</ul></div></section>') if (better_a or better_b) else ''}
 <section class="sec"><div class="sec-h"><h2>Teilnoten</h2></div><div class="tbox"><table class="cmp"><thead><tr><th></th><th class="n">{e(a['_full'])}</th><th class="n">{e(b['_full'])}</th></tr></thead><tbody>
-<tr><th scope="row">Gesamt</th><td class="n"><b>{round(a['_tot'])}</b></td><td class="n"><b>{round(b['_tot'])}</b></td></tr>{rows}
+<tr><th scope="row">Gesamt</th><td class="n"><b>{num(a['_tot'])}</b>{est(a)}</td><td class="n"><b>{num(b['_tot'])}</b>{est(b)}</td></tr>{rows}
 <tr><th scope="row">Preis</th><td class="n">{eur(a.get('mp')) or '–'}</td><td class="n">{eur(b.get('mp')) or '–'}</td></tr></tbody></table></div></section>
 {('<section class="sec"><div class="sec-h"><h2>Daten nebeneinander</h2></div><div class="tbox"><table class="cmp"><tbody>' + srows + '</tbody></table></div></section>') if srows else ''}
 <p style="margin-top:28px"><a class="btn ghost" href="{g['_url']}">Alle {e(t)} in der Rangliste</a></p>{DISCLOSURE}</div>"""
@@ -487,7 +590,7 @@ def build_section(s):
     fold = ' data-fold="1" data-more="Platz 2 und 3 anzeigen"' if len(gs) > 3 else ""
     blocks = []
     for g in gs:
-        blocks.append(f'<section class="sec wrap"><div class="sec-h"><div><h2>{e(gtitle(g))}</h2><p>{len(g["products"])} Geräte in der Rangliste</p></div><a class="more" href="{g["_url"]}">Ganze Rangliste</a></div>'
+        blocks.append(f'<section class="sec wrap"><div class="sec-h"><div><h2>{e(gtitle(g))}</h2><p>{len(g["products"])} Geräte in der Rangliste</p></div><a class="more" href="{g["_url"]}">Ganze Rangliste</a></div>{tie_box(g)}'
                       f'<div class="podium"{fold}>{"".join(product_card(g, p, first=(i == 0)) for i, p in enumerate(g["_order"][:3]))}</div></section>')
     chips = "".join(f'<a href="{g["_url"]}">{e(gtitle(g))} <span class="num">{len(g["products"])}</span></a>' for g in gs)
     page(f"/{s['id']}/", f"{s['n']} {YEAR}: die besten Geräte im Vergleich | {CFG['site_name']}",
@@ -497,7 +600,7 @@ def build_section(s):
          crumbs=[("Start", "/"), (s["n"], f"/{s['id']}/")], sect=s["id"],
          img=("/assets/" + VIS["sections"][s["id"]]) if s["id"] in VIS["sections"] else None)
 
-NEWS_ST = {"neu": "Neu", "bald": "Bald", "geruecht": "Gerücht"}
+NEWS_ST = {"neu": "Neu", "bald": "Bald", "geruecht": "Gerücht", "vorbei": veraltet.PAST}
 
 
 def news_calendar():
@@ -510,7 +613,7 @@ def news_calendar():
         if g:
             pm = next((p for p in g["products"] if n.get("p") and n["p"] in (p["n"], p["_full"])), None)
             url = pm["_url"] if pm else g["_url"]
-        items.append({k: v for k, v in {"d": n.get("d"), "w": n.get("w"), "st": n.get("st") or "neu", "cat": n.get("cat"), "t": n["t"],
+        items.append({k: v for k, v in {"d": n.get("d"), "w": n.get("w"), "st": "vorbei" if veraltet.news_is_past(n, TODAY) else n.get("st") or "neu", "end": veraltet.news_end_iso(n), "cat": (n.get("cat") or "").replace("Technik-Kompass", "Technik Kompass"), "t": n["t"],
                                          "s": n.get("s"), "tag": n.get("tag"), "u": url, "l": (n.get("links") or [])[:2]}.items() if v})
     if not items: return ""
     dated = sorted((x for x in items if x.get("d")), key=lambda x: x["d"], reverse=True)
@@ -531,7 +634,7 @@ def build_home():
     picks = []
     for gid in ("handys", "in-ear", "over-ear", "laptops", "tablets", "watches", "tvs", "consoles"):
         g = GBYID.get(gid)
-        if g: picks.append(product_card(g, g["_order"][0], cat=True, rank=False))
+        if g: picks.append(product_card(g, g["_order"][0], cat=True, rank=False, top=True))
     hg = GBYID["handys"]; hp = hg["_order"][0]
     ng, nl = note_of(hp["_tot"])
     nh = news_calendar()
@@ -540,12 +643,12 @@ def build_home():
 <p class="lead">{total} Handys, Kopfhörer, Laptops, Fernseher und mehr, bewertet nach einer festen Formel aus Messwerten und Tests. Nicht nach Bauchgefühl und nicht nach Provision.</p>
 <div class="actions"><a class="btn" href="/app/#test">Persönliche Empfehlung holen</a><a class="btn ghost" href="#kategorien">Ranglisten ansehen</a></div>
 <ul class="trust"><li>Offener Rechenweg</li><li>Preise mit Quelle und Datum</li><li>Ohne Werbebanner</li></ul></div>
-<a class="spot" href="{hp['_url']}"><span class="lbl">Platz 1 der Handys</span>{spinner(hg, hp, loop=True)}<span class="spin-hint">{DRAG} Ziehen zum Drehen</span><b>{e(hp['_full'])}</b><span class="meta">{sc(hp)} Note {ng} · {price_line(hp)}</span></a></div></section>
+<a class="spot" href="{hp['_url']}"><span class="lbl">{TIE + ": Handys" if hg["_tie"] else "Testsieger: Handys"}</span>{spinner(hg, hp, loop=True)}<span class="spin-hint">{DRAG} Ziehen zum Drehen</span><b>{e(hp['_full'])}</b><span class="meta">{sc(hp)} Note {ng} · {price_line(hp)}</span>{f'<span class="tietx">{tie_text(hg)}</span>' if hg["_tie"] else ""}</a></div></section>
 <section class="sec wrap" id="kategorien"><div class="sec-h"><div><h2>Alle Kategorien</h2><p>Wähle aus, was du suchst. Jede Kategorie hat eigene Ranglisten.</p></div></div><div class="tiles">{tiles}</div></section>
-<section class="sec wrap"><div class="sec-h"><div><h2>Die Testsieger</h2><p>Platz 1 in den beliebtesten Ranglisten.</p></div><a class="more" href="/vergleich/">Alle Vergleiche</a></div><div class="grid">{''.join(picks)}</div></section>
+<section class="sec wrap"><div class="sec-h"><div><h2>An der Spitze</h2><p>Platz 1 in den beliebtesten Ranglisten. Liegt Platz 2 weniger als 1 Punkt dahinter, gilt das als Gleichstand.</p></div><a class="more" href="/vergleich/">Alle Vergleiche</a></div><div class="grid">{''.join(picks)}</div></section>
 <section class="sec wrap"><div class="sec-h"><div><h2>So funktioniert der Kompass</h2></div></div><div class="steps">
-<div class="step"><i>1</i><h3>Feste Formel</h3><p>Jede Rangliste hat feste Kategorien und Gewichte. Messwerte werden immer gleich in Punkte umgerechnet.</p></div>
-<div class="step"><i>2</i><h3>Echte Tests</h3><p>Grundlage sind Labormessungen und Testberichte, mit Quellen bei jedem Gerät.</p></div>
+<div class="step"><i>1</i><h3>Feste Formel</h3><p>Jede Rangliste hat feste Kategorien und Gewichte. Gibt es eine Formel, wird jeder Messwert gleich in Punkte umgerechnet.</p></div>
+<div class="step"><i>2</i><h3>Echte Tests</h3><p>Grundlage sind Labormessungen, Datenblätter und Testberichte. Der Rechenweg jeder Geräteseite zeigt, was gemessen, beurteilt oder geschätzt ist.</p></div>
 <div class="step"><i>3</i><h3>Deine Wahl</h3><p>Im Berater stellst du ein, was dir wichtig ist, und bekommst deine eigene Rangliste.</p></div></div></section>
 {('<section class="sec wrap" id="news"><div class="sec-h"><div><h2>News-Kalender</h2><p>Was gerade vorgestellt wurde und was bald kommt. Tippe auf einen Tag für die Details.</p></div><a class="more" href="/app/#news">Alle News</a></div>' + nh + '</section>') if nh else ''}
 <section class="sec wrap"><div class="band"><div><h2>Unsicher, was du brauchst?</h2><p>Beantworte ein paar kurze Fragen und bekomm drei passende Geräte mit Begründung. Dauert etwa zwei Minuten.</p></div><div class="band-r">{COMPASS}<a class="btn" href="/app/#test">Berater starten</a></div></div></section>
@@ -564,12 +667,19 @@ def build_tiktok():
         vids = "".join(f'<span class="vtag" id="{e(v)}">Video {e(v[1:])}</span>' for v in it.get("videos", []))
         use = next((u for u in g.get("uses", []) if len(u) >= 2 and u[1] in (p["n"], p["_full"])), None)
         use_h = f'<p class="tip"><b>Tipp im Kompass: {e(use[0])}.</b> {e(use[2]) if len(use) > 2 else ""}</p>' if use else ""
+        # Schwächer platziert als die Besten: ehrlich sagen, warum es trotzdem gezeigt wird, und die beste Alternative nennen
+        honest = ""
+        if it.get("trotzdem") and p not in g["_tie"] and p["_rank"] > 1:
+            alt = [x for x in (g["_tie"] or g["_order"]) if not is_gone(x)][0]
+            cheap = min((x for x in g["products"] if not is_gone(x)), key=real_price) is p
+            honest = (f'<div class="tiebox"><b>Ehrlich gesagt: nur Platz {p["_rank"]} von {len(g["products"])}</b><span>{e(it["trotzdem"])}{" Es ist außerdem das günstigste Gerät der Liste." if cheap else ""}</span></div>'
+                      f'<a class="alt" href="{alt["_url"]}">{pic(g, alt)}<span><small>{"Bestplatzierte Alternative" if alt["_rank"] == 1 else "Beste lieferbare Alternative"} · {rank_text(g, alt)}</small><b>{e(alt["_full"])}</b><small>{e(alt.get("s", ""))}</small><span>{price_line(alt)}</span></span>{sc(alt)}</a>')
         items.append(f"""<article class="tk" id="{e(it['id'])}"><a href="{p['_url']}">{pic(g, p)}</a><div>{vids}<p class="kicker" style="margin:0 0 6px">{e(it['title'])}</p>
-<h2><a href="{p['_url']}">{e(p['_full'])}</a></h2><div class="tkm">{sc(p)}<span>Platz {p['_rank']} von {len(g['products'])} {e(gtitle(g))}</span><span>{price_line(p)}</span></div>
-<p>{e(it['why'])}</p>{use_h}{f'<p class="tip">{e(it["tip"])}</p>' if it.get('tip') else ''}{buy_buttons(p)}</div></article>""")
+<h2><a href="{p['_url']}">{e(p['_full'])}</a></h2><div class="tkm">{sc(p)}<span>{rank_text(g, p)} von {len(g['products'])} {e(gtitle(g))}</span><span>{price_line(p)}</span></div>
+<p>{e(it['why'])}</p>{honest}{use_h}{f'<p class="tip">{e(it["tip"])}</p>' if it.get('tip') else ''}{buy_buttons(p)}</div></article>""")
     body = f"""<div class="wrap"><header class="phead" style="grid-template-columns:1fr"><div><p class="kicker">Aus den TikTok-Videos</p><h1>Alles aus den Videos</h1><p class="lead">Jedes Produkt aus den TikToks an einem Ort, mit Wertung und Preis. Jedes steht auch in der Rangliste mit offener Wertung.</p></div></header>
 <div class="tkl" style="margin-top:24px">{''.join(items)}</div>{DISCLOSURE}</div>"""
-    page("/tiktok/", f"Aus den Videos | {CFG['site_name']}", "Die Produkte aus den Technik-Kompass-Videos mit Wertung, Preis und Link.", body,
+    page("/tiktok/", f"Aus den Videos | {CFG['site_name']}", "Die Produkte aus den Videos von Technik Kompass mit Wertung, Preis und Link.", body,
          crumbs=[("Start", "/"), ("Aus den Videos", "/tiktok/")])
 
 # ---------- Suchindex ----------
@@ -578,7 +688,7 @@ def build_search():
     for g in GROUPS:
         for p in g["_order"]:
             v = vis(g, p)
-            out.append({"n": p["_full"], "g": gtitle(g), "u": p["_url"], "s": round(p["_tot"], 1), "r": p["_rank"],
+            out.append({"n": p["_full"], "g": gtitle(g), "u": p["_url"], "s": round(p["_tot"], 1), "r": p["_rank"], **({"e": 1} if p["_est"] else {}),
                         "b": p.get("s", ""), **({"i": "/assets/" + v["img"]} if v else {})})
     out.sort(key=lambda x: -x["s"])
     os.makedirs(os.path.join(DIST, "assets"), exist_ok=True)
@@ -613,7 +723,7 @@ def build_legal():
                     + "".join(f'<li><b>{e(i["t"])}</b>: {e(i.get("x",""))}</li>' for i in l.get("it", [])) + "</ul></section>"
                     for l in DATA.get("learn", [])[:4])
     page("/methode/", f"So wird bewertet | {CFG['site_name']}", "Wie der Technik Kompass aus Messwerten und Tests Punkte macht: feste Formel, offener Rechenweg.",
-         f'<div class="wrap"><header class="phead" style="grid-template-columns:1fr"><div><p class="kicker">Methode</p><h1>So wird bewertet</h1><p class="lead">Jede Rangliste hat feste Kategorien mit festen Gewichten. Messwerte werden immer nach derselben Formel in Punkte umgerechnet. Fehlt ein Messwert, zählt ein Testurteil und die Stelle ist als geschätzt markiert.</p></div></header></div>{learn}',
+         f'<div class="wrap"><header class="phead" style="grid-template-columns:1fr"><div><p class="kicker">Methode</p><h1>So wird bewertet</h1><p class="lead">Jede Rangliste hat feste Kategorien mit festen Gewichten. Messwerte werden immer nach derselben Formel in Punkte umgerechnet. Fehlt ein Messwert, zählt ein Testurteil; Schätzungen sind mit ≈ markiert. {HONEST} Liegen Geräte weniger als 1 Punkt hinter Platz 1, gelten sie als gleichauf und keines heißt allein Testsieger.</p></div></header></div>{learn}',
          crumbs=[("Start", "/"), ("Methode", "/methode/")])
     page("/404.html", f"Seite nicht gefunden | {CFG['site_name']}", "Diese Seite gibt es nicht.",
          '<div class="wrap"><header class="phead" style="grid-template-columns:1fr"><div><p class="kicker">Fehler 404</p><h1>Seite nicht gefunden</h1><p class="lead">Vielleicht wurde das Gerät umbenannt. Nutze oben die Suche oder geh hier weiter:</p><div class="actions" style="margin-top:20px"><a class="btn" href="/">Zur Startseite</a><a class="btn ghost" href="/vergleich/">Vergleiche</a></div></div></header></div>', noindex=True)
@@ -626,14 +736,7 @@ def main():
     # Interaktive Original-Seite als /app/
     app = open(os.path.join(ROOT, "src/original.html"), encoding="utf-8").read()
     app = app.replace('<meta charset=utf8>', f'<meta charset=utf8><meta name="robots" content="noindex"><link rel="canonical" href="{DOMAIN}/">', 1)
-    # Leiste zurück zur Website (die Original-Seite selbst hat keine Links nach außen)
-    back = ('<style>.tkw-back{display:flex;align-items:center;gap:4px;min-height:44px;padding:0 max(12px,env(safe-area-inset-left,0px));'
-            'background:#f5f5f7;border-bottom:1px solid #e5e5ea;font:600 15px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;box-sizing:border-box}'
-            '.tkw-back a{display:inline-flex;align-items:center;min-height:44px;padding:0 10px;color:#0066cc;text-decoration:none;white-space:nowrap}'
-            '.tkw-back a+a{margin-left:auto;font-weight:500}'
-            '@media (prefers-color-scheme:dark){.tkw-back{background:#1c1c1e;border-color:#38383a}.tkw-back a{color:#4da3ff}}</style>'
-            '<nav class="tkw-back" aria-label="Website"><a href="/">← Technik Kompass</a><a href="/#kategorien">Ranglisten</a></nav>')
-    app = app.replace('<body>', '<body>' + back, 1)
+    app = app_shell.apply(app, DATA, CSS_V, HONEST)
     i = app.rfind('</body>'); app = app[:i] + f'<script src="/assets/fx.js?v={CSS_V}" defer></script>' + app[i:]
     if CF_BEACON:
         i = app.rfind('</body>'); app = app[:i] + CF_BEACON + app[i:]
@@ -656,6 +759,7 @@ def main():
     open(os.path.join(DIST, ".nojekyll"), "w").write("")
     if "DEINE-DOMAIN" not in DOMAIN:
         open(os.path.join(DIST, "CNAME"), "w").write(DOMAIN.split("://", 1)[1] + "\n")
+    veraltet.report(DATA, SCORES, TODAY, short=True)
     print(f"{len(SITEMAP)} Seiten gebaut, Partner-Tag {'aktiv' if TAG else 'noch leer'}")
 
 if __name__ == "__main__":
