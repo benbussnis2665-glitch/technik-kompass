@@ -12,6 +12,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 J = lambda p: json.load(open(os.path.join(ROOT, p), encoding="utf-8"))
 DATA, SCORES, CFG, LINKS, TIKTOK = J("src/data.json"), J("src/scores.json"), J("config.json"), J("links.json"), J("tiktok.json")
 DIST = os.path.join(ROOT, "dist")
+# Stand kommt als JJJJ-MM-TT oder TT.MM.JJJJ, angezeigt und gerechnet wird mit TT.MM.JJJJ
+CFG["updated"] = re.sub(r"^(\d{4})-(\d{2})-(\d{2})$", r"\3.\2.\1", CFG["updated"])
 DOMAIN = CFG["domain"].rstrip("/")
 TAG = CFG.get("amazon_tag", "").strip()
 CF_TOKEN = CFG.get("cf_analytics_token", "").strip()
@@ -173,7 +175,7 @@ def medal(r):
     return f'<span class="medal m{r}">{r}</span>' if r <= 3 else f'<span class="medal">{r}</span>'
 
 # ---------- Layout ----------
-CSS_V = "6"
+CSS_V = "7"
 ICON_SEARCH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>'
 
 def page(path, title, desc, body, crumbs=None, jsonld=None, noindex=False, sect=None, back=None, after="", img=None):
@@ -213,7 +215,7 @@ def page(path, title, desc, body, crumbs=None, jsonld=None, noindex=False, sect=
 <div><h4>Rechtliches</h4><a href="/impressum/">Impressum</a><a href="/datenschutz/">Datenschutz</a><a href="/werbung/">Werbung &amp; Partner-Links</a></div>
 </div><div class="foot-b"><span>Preise sind Richtwerte und können sich ändern. Links mit * sind Partner-Links.</span><span>© {YEAR} {e(CFG['site_name'])}</span></div></footer>
 <button class="totop" type="button" aria-label="Nach oben"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
-<script src="/assets/site.js?v={CSS_V}" defer></script>
+<script src="/assets/site.js?v={CSS_V}" defer></script><script src="/assets/fx.js?v={CSS_V}" defer></script>
 {CF_BEACON}</body></html>"""
     out = os.path.join(DIST, path.strip("/"), "index.html") if path != "/404.html" else os.path.join(DIST, "404.html")
     os.makedirs(os.path.dirname(out), exist_ok=True)
@@ -477,7 +479,7 @@ def build_section(s):
     blocks = []
     for g in gs:
         blocks.append(f'<section class="sec wrap"><div class="sec-h"><div><h2>{e(gtitle(g))}</h2><p>{len(g["products"])} Geräte in der Rangliste</p></div><a class="more" href="{g["_url"]}">Ganze Rangliste</a></div>'
-                      f'<div class="grid g3">{"".join(product_card(g, p, first=(i == 0)) for i, p in enumerate(g["_order"][:3]))}</div></section>')
+                      f'<div class="podium">{"".join(product_card(g, p, first=(i == 0)) for i, p in enumerate(g["_order"][:3]))}</div></section>')
     chips = "".join(f'<a href="{g["_url"]}">{e(gtitle(g))} <span class="num">{len(g["products"])}</span></a>' for g in gs)
     page(f"/{s['id']}/", f"{s['n']} {YEAR}: die besten Geräte im Vergleich | {CFG['site_name']}",
          f"{s['n']}: {s.get('d','')}. Ranglisten mit offener Formel, aktuelle Preise und Vergleiche.",
@@ -508,6 +510,10 @@ def news_calendar():
     return f'<div class="ncal" data-ncal><script type="application/json">{js}</script><div class="news" data-ncal-fb>{fb}</div></div>'
 
 
+COMPASS = ('<svg class="compass" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="57" fill="#fff" stroke="#d5dbe5" stroke-width="2"/>'
+           '<circle cx="60" cy="60" r="49" fill="none" stroke="#1f5eff" stroke-opacity=".35" stroke-width="5" stroke-dasharray="1.2 11.63" stroke-dashoffset=".6"/>'
+           '<g class="needle"><path d="M60 18l9 42H51z" fill="#1f5eff"/><path d="M60 102l9-42H51z" fill="#c9d0db"/></g><circle cx="60" cy="60" r="5" fill="#fff" stroke="#0d1526" stroke-width="2.5"/></svg>')
+
 def build_home():
     total = sum(len(g["products"]) for g in GROUPS)
     tiles = "".join(
@@ -533,7 +539,7 @@ def build_home():
 <div class="step"><i>2</i><h3>Echte Tests</h3><p>Grundlage sind Labormessungen und Testberichte, mit Quellen bei jedem Gerät.</p></div>
 <div class="step"><i>3</i><h3>Deine Wahl</h3><p>Im Berater stellst du ein, was dir wichtig ist, und bekommst deine eigene Rangliste.</p></div></div></section>
 {('<section class="sec wrap" id="news"><div class="sec-h"><div><h2>News-Kalender</h2><p>Was gerade vorgestellt wurde und was bald kommt. Tippe auf einen Tag für die Details.</p></div><a class="more" href="/app/#news">Alle News</a></div>' + nh + '</section>') if nh else ''}
-<section class="sec wrap"><div class="band"><div><h2>Unsicher, was du brauchst?</h2><p>Beantworte ein paar kurze Fragen und bekomm drei passende Geräte mit Begründung. Dauert etwa zwei Minuten.</p></div><a class="btn" href="/app/#test">Berater starten</a></div></section>
+<section class="sec wrap"><div class="band"><div><h2>Unsicher, was du brauchst?</h2><p>Beantworte ein paar kurze Fragen und bekomm drei passende Geräte mit Begründung. Dauert etwa zwei Minuten.</p></div><div class="band-r">{COMPASS}<a class="btn" href="/app/#test">Berater starten</a></div></div></section>
 <div class="wrap">{DISCLOSURE}</div>"""
     page("/", f"{CFG['site_name']}: unabhängige Geräte-Ranglisten {YEAR}",
          f"{total} Geräte mit offener Formel bewertet: die besten Handys, Kopfhörer, Laptops, Fernseher und mehr im Vergleich. Aktuelle Preise, ehrliche Wertung.",
@@ -619,6 +625,7 @@ def main():
             '@media (prefers-color-scheme:dark){.tkw-back{background:#1c1c1e;border-color:#38383a}.tkw-back a{color:#4da3ff}}</style>'
             '<nav class="tkw-back" aria-label="Website"><a href="/">← Technik Kompass</a><a href="/#kategorien">Ranglisten</a></nav>')
     app = app.replace('<body>', '<body>' + back, 1)
+    i = app.rfind('</body>'); app = app[:i] + f'<script src="/assets/fx.js?v={CSS_V}" defer></script>' + app[i:]
     if CF_BEACON:
         i = app.rfind('</body>'); app = app[:i] + CF_BEACON + app[i:]
     os.makedirs(os.path.join(DIST, "app"))

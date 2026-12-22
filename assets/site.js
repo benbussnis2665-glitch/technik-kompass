@@ -98,20 +98,30 @@ document.addEventListener("keydown",function(e){if(e.key==="/"&&!/input|textarea
 /* ---------- Rangliste sortieren und filtern ---------- */
 $$("[data-rank]").forEach(function(wrap){
   var list=$(".rl",wrap),rows=$$(".rr",list),cnt=$("[data-cnt]",wrap),by="score",max=Infinity;
-  function apply(){var vis=0;
+  function apply(anim){var vis=0,old=null;
+    if(anim===true&&!RED&&list.animate){old=new Map();rows.forEach(function(r){r.classList.remove("rv","wait");r.classList.add("in");if(r.offsetParent)old.set(r,r.getBoundingClientRect().top)})}
     var s=rows.slice().sort(function(a,b){var pa=+a.dataset.p||1e9,pb=+b.dataset.p||1e9;
       if(by==="price")return pa-pb;if(by==="value")return (+b.dataset.v||0)-(+a.dataset.v||0);return (+a.dataset.r)-(+b.dataset.r)});
     s.forEach(function(r){var p=+r.dataset.p;var ok=max===Infinity||(p&&p<=max);r.hidden=!ok;if(ok)vis++;r.classList.toggle("fold",ok&&small()&&!open&&vis>FOLD);list.appendChild(r)});
     var em=$(".empty",wrap);if(em)em.hidden=vis>0;if(cnt)cnt.textContent=vis+" von "+rows.length;
-    more.hidden=!small()||vis<=FOLD;more.textContent=open?"Weniger anzeigen":"Alle "+vis+" anzeigen";more.setAttribute("aria-expanded",open)}
+    more.hidden=!small()||vis<=FOLD;more.textContent=open?"Weniger anzeigen":"Alle "+vis+" anzeigen";more.setAttribute("aria-expanded",open);
+    /* Zeilen gleiten an ihren neuen Platz. Nur was im Bild ist, wird bewegt. */
+    if(old){var H=window.innerHeight,k=0;s.map(function(r){return r.offsetParent?[r,r.getBoundingClientRect().top]:null}).forEach(function(x){
+      if(!x||x[1]>H||x[1]<-160)return;var o=old.get(x[0]),d=o===undefined?null:o-x[1];if(d!==null&&Math.abs(d)<1)return;
+      var far=d===null||Math.abs(d)>H;
+      x[0].animate(far?[{transform:"translateY("+(d<0?-40:40)+"px)",opacity:0},{transform:"none",opacity:1}]:[{transform:"translateY("+d+"px)"},{transform:"none"}],{duration:460,delay:Math.min(k++,8)*22,easing:"cubic-bezier(.2,.8,.2,1)",fill:"backwards"})})}}
   /* Handy: erst die Top 10, der Rest lässt sich aufklappen */
   var FOLD=10,open=false,mq=window.matchMedia("(max-width:760px)");function small(){return mq.matches}
   var more=document.createElement("button");more.type="button";more.className="btn ghost rl-more";more.hidden=true;list.insertAdjacentElement("afterend",more);
-  more.addEventListener("click",function(){open=!open;apply();if(!open){var y=wrap.getBoundingClientRect().top+window.scrollY-120;window.scrollTo({top:y,behavior:RED?"auto":"smooth"})}});
-  if(mq.addEventListener)mq.addEventListener("change",apply);else if(mq.addListener)mq.addListener(apply);
+  more.addEventListener("click",function(){open=!open;apply(true);if(!open){var y=wrap.getBoundingClientRect().top+window.scrollY-120;window.scrollTo({top:y,behavior:RED?"auto":"smooth"})}});
+  if(mq.addEventListener)mq.addEventListener("change",function(){apply()});else if(mq.addListener)mq.addListener(function(){apply()});
   apply();
-  $$(".seg button",wrap).forEach(function(b){b.addEventListener("click",function(){by=b.dataset.sort;$$(".seg button",wrap).forEach(function(x){x.setAttribute("aria-pressed",x===b)});apply()})});
-  var sl=$("select",wrap);if(sl)sl.addEventListener("change",function(){max=sl.value?+sl.value:Infinity;apply()});
+  /* gleitende Markierung hinter dem gewählten Sortier-Knopf */
+  var seg=$(".seg",wrap),th=null;if(seg){th=document.createElement("i");th.className="seg-th";th.setAttribute("aria-hidden","true");seg.insertBefore(th,seg.firstChild);seg.classList.add("has-th")}
+  function thumb(){if(!th)return;var b=$("button[aria-pressed=true]",seg);if(b){th.style.width=b.offsetWidth+"px";th.style.transform="translateX("+b.offsetLeft+"px)"}}
+  thumb();window.addEventListener("resize",thumb,{passive:true});
+  $$(".seg button",wrap).forEach(function(b){b.addEventListener("click",function(){by=b.dataset.sort;$$(".seg button",wrap).forEach(function(x){x.setAttribute("aria-pressed",x===b)});thumb();apply(true)})});
+  var sl=$("select",wrap);if(sl)sl.addEventListener("change",function(){max=sl.value?+sl.value:Infinity;apply(true)});
 });
 
 /* ---------- News-Kalender (Startseite) ---------- */
@@ -129,6 +139,7 @@ $$("[data-ncal]").forEach(function(box){
   function card(n){var dt=n.d?(+n.d.slice(8))+". "+MON[+n.d.slice(5,7)-1]:(n.w||"");
     return '<article class="nc-i"><span class="m"><em class="st-'+esc(n.st)+'">'+esc(ST[n.st]||"News")+'</em>'+esc(dt)+(n.cat?' · '+esc(n.cat):'')+'</span><b>'+esc(n.t)+'</b>'+(n.s?'<p>'+esc(n.s)+'</p>':'')+(n.tag?'<p class="tag">'+esc(n.tag)+'</p>':'')+
       '<span class="lk">'+(n.u?'<a href="'+esc(n.u)+'">Im Kompass ansehen</a>':'')+(n.l||[]).map(function(l){return '<a href="'+esc(l[1])+'" target="_blank" rel="noopener nofollow">'+esc(l[0])+' ↗</a>'}).join("")+'</span></article>'}
+  function slide(q,x,y){var el=$(q,box);if(el&&!RED&&el.animate)el.animate([{opacity:0,transform:"translate("+x+"px,"+y+"px)"},{opacity:1,transform:"none"}],{duration:320,easing:"cubic-bezier(.2,.8,.2,1)"})}
   function draw(){var y=+ym.slice(0,4),m=+ym.slice(5,7)-1,days=new Date(y,m+1,0).getDate(),lead=(new Date(y,m,1).getDay()+6)%7,cells="",cnt=0;
     for(var k=0;k<lead;k++)cells+='<span class="cd e"></span>';
     for(var d=1;d<=days;d++){var key=ym+"-"+p2(d),L=by[key]||[];cnt+=L.length;
@@ -140,15 +151,71 @@ $$("[data-ncal]").forEach(function(box){
       '<p class="nc-leg"><span class="st-neu">Neu</span><span class="st-bald">Bald</span><span class="st-geruecht">Gerücht</span></p></div>'+
       '<div class="nc-day" aria-live="polite">'+(list?'<h3>'+(+sel.slice(8))+'. '+MON[m]+'</h3>'+list.map(card).join(""):'<p class="muted">Tippe auf einen Tag mit Termin für die Details.</p>')+'</div></div>'+
       (undated.length?'<details class="box"><summary>Ohne festes Datum ('+undated.length+')</summary><div class="nc-und">'+undated.map(card).join("")+'</div></details>':'');
-    $$("[data-m]",box).forEach(function(b){b.addEventListener("click",function(){var t=new Date(y,m+ +b.dataset.m,1);ym=t.getFullYear()+"-"+p2(t.getMonth()+1);draw()})});
-    $$("[data-d]",box).forEach(function(b){b.addEventListener("click",function(){sel=b.dataset.d;draw();if(window.matchMedia("(max-width:860px)").matches){var c=$(".nc-day",box);if(c)c.scrollIntoView({behavior:RED?"auto":"smooth",block:"nearest"})}})})}
+    $$("[data-m]",box).forEach(function(b){b.addEventListener("click",function(){var t=new Date(y,m+ +b.dataset.m,1);ym=t.getFullYear()+"-"+p2(t.getMonth()+1);draw();slide(".nc-g",+b.dataset.m*28,0);slide(".nc-day",0,10)})});
+    $$("[data-d]",box).forEach(function(b){b.addEventListener("click",function(){sel=b.dataset.d;draw();slide(".nc-day",0,14);if(window.matchMedia("(max-width:860px)").matches){var c=$(".nc-day",box);if(c)c.scrollIntoView({behavior:RED?"auto":"smooth",block:"nearest"})}})})}
   draw();
 });
 
 /* ---------- Sprungleiste: aktiven Abschnitt markieren ---------- */
 var jl=$$(".jump a");if(jl.length&&"IntersectionObserver" in window){var on=function(id){jl.forEach(function(a){a.classList.toggle("on",a.getAttribute("href")==="#"+id)})};
   var jo=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting)on(e.target.id)})},{rootMargin:"-30% 0px -60% 0px"});
+  /* oberhalb des ersten Abschnitts ist noch nichts aktiv */
+  var j1=document.getElementById(jl[0].getAttribute("href").slice(1));
+  if(j1)window.addEventListener("scroll",function(){if(j1.getBoundingClientRect().top>window.innerHeight*.6)on("")},{passive:true});
   jl.forEach(function(a){var t=document.getElementById(a.getAttribute("href").slice(1));if(t)jo.observe(t)})}
+
+/* ---------- Kategorienleiste: aktive Kategorie ins Bild holen ---------- */
+var cur=$(".cats-in a[aria-current]");if(cur){var cb=cur.parentNode;cb.scrollLeft=Math.max(0,cur.offsetLeft-(cb.clientWidth-cur.offsetWidth)/2)}
+
+/* ---------- Bewegung: Einblenden, Balken, Zähler, Kartenneigung, Kompassnadel ---------- */
+if(!RED&&"IntersectionObserver" in window){
+  /* Nur Elemente unterhalb des sichtbaren Bereichs werden versteckt und beim Scrollen eingeblendet.
+     Alles, was beim Laden schon zu sehen ist, bleibt stehen (kein Flackern, schneller Seitenaufbau). */
+  var vh=window.innerHeight,RV=".sec-h,.tile,.sec .pc,.winner,.step,.rr,.use,.mth,.card,.band,.spec>div,.tk,.verdict,.sec .chips",
+      ro=new IntersectionObserver(function(es){var k=0;es.forEach(function(x){if(!x.isIntersecting)return;ro.unobserve(x.target);show(x.target,Math.min(k++,6)*55)})},{rootMargin:"0px 0px -6% 0px"});
+  function show(el,d){el.style.transitionDelay=d+"ms";el.classList.add("in");el.classList.remove("wait");
+    setTimeout(function(){el.classList.remove("rv");el.style.transitionDelay=""},d+650)}
+  $$(RV).map(function(el){return [el,el.getBoundingClientRect().top]}).forEach(function(x){if(x[1]<vh)return;x[0].classList.add("rv","wait");ro.observe(x[0])});
+  /* Balken in „Bewertung im Detail“ und Preisverlauf zeichnen sich beim Sichtbarwerden */
+  var bo=new IntersectionObserver(function(es){es.forEach(function(x){if(x.isIntersecting){bo.unobserve(x.target);x.target._bar.classList.remove("wait")}})},{threshold:.25});
+  /* Beobachtet wird der Kasten: Der Preisverlauf ist anfangs per clip-path ganz abgeschnitten und gälte selbst nie als sichtbar */
+  $$(".metric,.pchart").forEach(function(el){var o=el.parentNode;o._bar=el;el.classList.add("wait");bo.observe(o)});
+
+  /* Wertungsring zählt hoch */
+  $$(".ring").forEach(function(r){var b=$("b",r),end=parseFloat(r.style.getPropertyValue("--p")),txt=b&&b.textContent,n=+txt;if(!b||!end||!n)return;
+    var co=new IntersectionObserver(function(es){if(!es[0].isIntersecting)return;co.disconnect();var t0=null;
+      requestAnimationFrame(function step(t){if(t0===null)t0=t;var p=Math.min(1,(t-t0)/1100),q=1-Math.pow(1-p,3);
+        r.style.setProperty("--p",(end*q).toFixed(2));b.textContent=p<1?Math.round(n*q):txt;if(p<1)requestAnimationFrame(step)})},{threshold:.4});co.observe(r)});
+
+  /* Karten: Lichtschein und leichte Neigung folgen der Maus */
+  if(matchMedia("(hover:hover) and (pointer:fine)").matches){
+    var GL=".pc,.tile,.use,.step,.rr>a,.vc",TI=".pc,.tile",hot=null,he=null,hr=0;
+    document.documentElement.classList.add("fx-hover");
+    var cool=function(){if(hot){hot.classList.remove("hot");hot.style.transform="";hot=null}};
+    document.addEventListener("pointermove",function(e){if(e.pointerType!=="mouse")return;he=e;if(!hr)hr=requestAnimationFrame(function(){hr=0;
+      var c=he.target.closest&&he.target.closest(GL);if(c!==hot)cool();if(!c)return;hot=c;c.classList.add("hot");
+      var r=c.getBoundingClientRect(),x=(he.clientX-r.left)/r.width,y=(he.clientY-r.top)/r.height;
+      c.style.setProperty("--mx",(x*100).toFixed(1)+"%");c.style.setProperty("--my",(y*100).toFixed(1)+"%");
+      if(c.matches(TI)&&!c.classList.contains("rv"))c.style.transform="perspective(900px) translateY(-4px) rotateX("+((.5-y)*5).toFixed(2)+"deg) rotateY("+((x-.5)*6).toFixed(2)+"deg)"})},{passive:true});
+    document.documentElement.addEventListener("pointerleave",cool)}
+
+  /* Kompass: Die Nadel zeigt zur Maus. Auf dem Handy schwingt sie beim Scrollen und pendelt sich ein. */
+  $$(".compass").forEach(function(c){var nd=$(".needle",c),a=-70,v=0,goal=40,run=false,vis=false,ly=window.scrollY,last=0;
+    function wake(){if(vis&&!run){run=true;last=0;requestAnimationFrame(tick)}}
+    function tick(t){var dt=last?Math.min(32,t-last)/16.7:1;last=t;var d=((goal-a+540)%360+360)%360-180;
+      v=(v+d*.022*dt)*Math.pow(.93,dt);a+=v*dt;nd.style.transform="rotate("+a.toFixed(2)+"deg)";
+      if(vis&&(Math.abs(d)>.1||Math.abs(v)>.02))requestAnimationFrame(tick);else run=false}
+    new IntersectionObserver(function(es){vis=es[0].isIntersecting;wake()}).observe(c);
+    document.addEventListener("pointermove",function(e){if(!vis||e.pointerType!=="mouse")return;var r=c.getBoundingClientRect();
+      goal=Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2)*180/Math.PI+90;wake()},{passive:true});
+    window.addEventListener("scroll",function(){var y=window.scrollY,d=y-ly;ly=y;if(vis){v+=Math.max(-5,Math.min(5,d*.09));wake()}},{passive:true})});
+
+  /* Seitenwechsel: Das angetippte Gerätebild wächst in die Geräteseite (Browser mit View Transitions) */
+  if("startViewTransition" in document)document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a.pc,.rr>a,a.use,a.tile,.vc a");
+    if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey)return;var im=$(".ph img,.art img",a);if(!im)return;
+    $$(".stage .spin,.stage>img,.phead .art,.vt-hero").forEach(function(x){x.style.viewTransitionName="none";x.classList.remove("vt-hero")});
+    im.style.viewTransitionName="geraet";im.classList.add("vt-hero")});
+}
 
 /* ---------- Nach oben + Kaufleiste (Handy) ---------- */
 var tt=$(".totop"),buy=$(".buybox"),sbar=$(".sticky-buy");

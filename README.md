@@ -15,6 +15,7 @@ Statische Website aus den Daten des Technik Kompass. Jede Rangliste, jedes Gerä
 | `src/app-video/` | Dreh-Videos der Top-Handys aus dem Artifact (`assets/video/` dort), landen unter `/app/assets/video/`. Neues Video im Artifact: hier mit ablegen |
 | `assets/gen/` | Gerätebilder, mit `tools/visuals.js` aus der Original-Seite erzeugt (nicht von Hand ändern) |
 | `assets/style.css`, `assets/site.js` | Design und kleine Helfer (3D-Drehen, Suche, Sortieren) |
+| `assets/fx.js` | Bedien-Effekte (magnetische Buttons, Klick-Welle, Funken), auch in `/app/` eingebunden. Bei „Bewegung reduzieren“ aus |
 | `tools/visuals.js` | Erzeugt `assets/gen/` (braucht Playwright mit Chromium) |
 | `tools/build.py` | Baut alles nach `dist/` |
 
