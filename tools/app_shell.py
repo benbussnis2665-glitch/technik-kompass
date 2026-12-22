@@ -2,10 +2,11 @@
 
 src/original.html bleibt unverändert, weil der Pflegelauf sie aus dem Artifact kopiert.
 Jede Ersetzung sucht eine exakte Stelle. Fehlt sie, bricht der Build ab, statt still die alte Fassung auszuliefern.
-Reihenfolge: Kopfzeile, Farben und Schrift, Gleichstand, vergangene Termine, Texte.
+Reihenfolge: Kopfzeile, Farben und Schrift, Gleichstand, vergangene Termine, Datenlage und Preise, Berater, Texte.
 """
 import json
-import veraltet
+import datenlage, veraltet
+from app_berater import DATA_JS, LISTS, ADVISOR
 
 TIE = "Gleichauf an der Spitze"
 
@@ -53,6 +54,9 @@ nav.nav{padding:0 24px;border-top:1px solid var(--line);max-width:none}
 .nlx{margin-left:auto;padding:11px 12px;font-size:14.5px;font-weight:600;white-space:nowrap}
 h1{font-weight:750;letter-spacing:-.035em}h2,h3{letter-spacing:-.02em}
 .st-past{background:var(--card-2);color:var(--muted)}
+.dlx{display:block;margin-top:2px;font-size:12px;line-height:1.4;color:var(--muted);font-weight:400}.dlx i{font-style:normal;white-space:nowrap}.dlx i:not(:last-child)::after{content:"·";margin-left:4px}.pod .dlx{white-space:normal}.rr .pold{white-space:normal}.rr .dlx{font-size:11px}.rr .dlx i{display:block}.rr .dlx i:not(:last-child)::after{content:none}.dlx .g,.pvx{color:var(--a3)}.pvx{font-weight:600}
+.rr .rk.pvr{font-size:10px;line-height:1.2;color:var(--muted)}.t5why{margin:10px 0 0;padding:10px 14px;border-radius:12px;background:var(--blue-soft);font-size:14.5px;line-height:1.5}
+.oldx,.impx,.ovx{display:block;font-size:12px;font-weight:500;color:var(--muted)}.impx{color:var(--a3)}.ovx{color:var(--a4)}
 .tieb b{display:block}.tieb .tn{display:block;margin-top:2px;color:var(--ink)}
 @media (max-width:760px){
   .bar-in{padding:0 16px;gap:10px;height:60px}
@@ -71,19 +75,19 @@ DARK = ('--bg:#0a0f1a;--card:#131b2b;--card-2:#1d2740;--surf:#1d2740;--sheet:#13
 # Gleichstand: unter 1 Punkt Abstand gibt es keinen alleinigen Testsieger
 SEAL_OLD = 'put(w,g.cats.some((c,ci)=>isEst(g,ci,w))?"Testsieger (vorläufig)":R.tot[w]-second<1?"Testsieger (knapp)":"Testsieger")}'
 SEAL_NEW = ('if(R.tot[w]-second<1)av.filter(i=>R.tot[w]-R.tot[i]<1).forEach(i=>put(i,"' + TIE + '"));'
-            'else put(w,g.cats.some((c,ci)=>isEst(g,ci,w))?"Testsieger (vorläufig)":"Testsieger")}')
+            'else if(w>=0)put(w,"Testsieger")}')
 
 TIEBOX_OLD = ('te.innerHTML=tieSet.size?`<b>≈ Praktisch gleichauf:</b> Die ersten ${tieSet.size+1} trennt weniger als 1 Punkt (Messunsicherheit). '
               'Entscheide nach deinem Schwerpunkt.`:""')
-TIEBOX_NEW = ('te.classList.add("tieb");te.innerHTML=tieSet.size?(()=>{const T=[lead,...tieSet];const c=T.filter(i=>priceOf(g.products[i])!=null).sort((a,b)=>priceOf(g.products[a])-priceOf(g.products[b]))[0];'
+TIEBOX_NEW = ('te.classList.add("tieb");te.innerHTML=tieSet.size?(()=>{const T=[lead,...tieSet];const N=T.filter(i=>priceOf(g.products[i])!=null&&!oldP(g.products[i]));const c=(N.length>1?N:[]).sort((a,b)=>priceOf(g.products[a])-priceOf(g.products[b]))[0];'
               'return `<b>≈ ' + TIE + '</b><span class="tn">${T.map(i=>esc(g.products[i].n)).join(", ")}</span>Weniger als 1 Punkt Abstand, das liegt innerhalb der Messunsicherheit.'
-              '${c!=null?` Preis-Tipp: <b style="display:inline">${esc(g.products[c].n)}</b> für ca. ${eur(priceOf(g.products[c]))}.`:""}`})():""')
+              '${c!=null?` Preis-Tipp: <b style="display:inline">${esc(g.products[c].n)}</b> für ca. ${eur(priceOf(g.products[c]))}${isImp(g,c)?" (Import, geschätzt)":g.products[c].uvp&&g.products[c].mp>g.products[c].uvp*1.01?" (über UVP)":""}.`:" Kein Preis-Tipp: Dafür fehlen Preise, die höchstens 30 Tage alt sind."}`})():""')
 
 BUY_OLD = 'if(nx.st==="neu"){up(1);why.push(`Der Nachfolger'
 BUY_NEW = 'if(nx.st==="vorbei")why.push(`${nx.n} war für ${nx.w} erwartet. Termin vorbei, Ergebnis offen.`);\n    else if(nx.st==="neu"){up(1);why.push(`Der Nachfolger'
 
 
-def apply(app, DATA, css_v, honest):
+def apply(app, DATA, css_v, honest, imports):
     def sub(old, new, count=1):
         nonlocal app
         n = app.count(old)
@@ -137,6 +141,15 @@ def apply(app, DATA, css_v, honest):
     sub('["ger","Gerüchte","Noch nicht vom Hersteller bestätigt",[...up,...rest].filter(r)]]}',
         f'["ger","Gerüchte","Noch nicht vom Hersteller bestätigt",[...up,...rest].filter(r)],\n  ["past","{veraltet.PAST}","Angekündigt, aber noch nicht bestätigt",rest.filter(n=>n.st==="vorbei")]]}}')
     sub(BUY_OLD, BUY_NEW)
+
+    # Datenlage und Preise: Anteile in Gerätereihenfolge, Import-Geräte mit geschätztem Endpreis
+    dl = {g["id"]: [[*p["_dl"]["pct"], int(p["_dl"]["prov"]), int(p["_dl"]["unk"]), [g["_cats"].index(c) for c in p["_dl"]["full"]]] for p in g["products"]] for g in DATA["groups"]}
+    why = {g["id"] + "|" + p["n"]: datenlage.why_prov(p["_dl"]) for g in DATA["groups"] for p in g["products"] if p["_prov"]}
+    sub('function avail(){return true}', DATA_JS.replace("__DL__", js(dl)).replace("__WHY__", js(why)))
+    sub("DATA.groups.forEach(g=>g.products.forEach(p=>{const e=X[g.id+", f"const M={js(imports)};DATA.groups.forEach(g=>g.products.forEach(p=>{{const m=M[g.id+\"|\"+p.n];if(m)Object.assign(p,m)}}));\nDATA.groups.forEach(g=>g.products.forEach(p=>{{const e=X[g.id+")
+    sub("const IMPX=1.25;", "const IMPX=1; /* Aufschlag steckt schon in mp, cfg und ph, siehe tools/datenlage.py */")
+    for old, new in LISTS: sub(old, new)
+    for old, new in ADVISOR: sub(old, new)
 
     # Texte
     sub("Jeder Rechenweg ist offen. Stell", honest + " Stell")

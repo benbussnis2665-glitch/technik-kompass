@@ -27,6 +27,15 @@
 - Nicht lieferbar oder ausverkauft ist kein Preis. Sperren nicht umgehen.
 - Import-Geräte (`fx.eu` = 0): in `mp`, `cfg` und `ph` nur den umgerechneten China-Preis eintragen, den Aufschlag rechnet die Anzeige dazu.
 
+## Datenlage und Anzeige (Regeln von Ben, 22.12.2026)
+
+- `tools/datenlage.py` berechnet beim Build je Gerät den Anteil aus Messwerten, Testurteilen und Schätzungen. Punkte bleiben unverändert.
+- „Vorläufige Wertung“ ohne festen Platz: über 25 % geschätzt oder eine Kategorie ab 20 % Gewicht komplett geschätzt. Auch in Texten (News, `uses`, `tiktok.json`) solche Geräte nicht „Platz 1“ oder „an der Spitze“ nennen.
+- Neue Schätzung immer am Unterpunkt mit `e` markieren (Gerätename und Grund), sonst stimmt der Anteil nicht. Kommt ein Messwert oder Test dazu, `e` entfernen.
+- Weicht eine Wertung mehr als 15 Punkte vom Schnitt der verlinkten Tests ab, zeigt die Geräteseite einen Hinweis. Schwache Testquellen stehen mit Grund in `WEAK` (`tools/datenlage.py`), sie zählen dabei nicht mit.
+- Import-Geräte zeigen überall China-Preis × 1,25 als „Import, geschätzt“. „Über UVP“, der Speicher-Hinweis und das Alter für den Preis-Tipp entstehen ebenfalls beim Build.
+- Meldet der Build eine fehlende Stelle aus `tools/app_berater.py` (Berater und Listen in `/app/`), dort den Suchtext anpassen.
+
 ## Sparsam arbeiten (Caveman-Regeln, gelten für jeden Lauf)
 
 - Erst suchen (`grep -n`, `jq`), dann nur die nötigen Zeilen lesen. `src/data.json`, `src/original.html` und `assets/gen/` nie komplett ausgeben.

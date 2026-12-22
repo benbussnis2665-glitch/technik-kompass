@@ -1,0 +1,135 @@
+"""Ersetzungen für den Berater (/app/): Datenlage, ein Preis je Gerät und Regeln der Empfehlung.
+
+Jeder Eintrag in LISTS und ADVISOR ist (alte Stelle, neue Stelle) in src/original.html. Angewendet von app_shell.py,
+das abbricht, wenn eine Stelle nicht genau einmal vorkommt.
+"""
+
+# Datenlage: Anteile Messwert/Test/Schätzung, vorläufig ja/nein, komplett geschätzte Kategorien. Berechnet in tools/datenlage.py
+DATA_JS = r"""const DLX=__DL__,DLWHY=__WHY__;
+const dlx=(g,i)=>(DLX[g.id]||[])[i]||[0,0,0,0,0,[]];
+const prov=(g,i)=>!!dlx(g,i)[3];
+const estCat=(g,i,ci)=>dlx(g,i)[5].includes(ci);
+const dlHTML=(g,i)=>{const d=dlx(g,i);return `<span class="dlx">${d[4]?"Schätzanteil nicht genau erfasst":[[d[0],"Messwerte"],[d[1],"Tests"],[d[2],"geschätzt"]].filter(x=>x[0]).map(x=>`<i${x[1]==="geschätzt"?' class="g"':""}>${x[0]} % ${x[1]}</i>`).join(" ")}</span>`};
+const firmL=(g,arr)=>{const f=arr.filter(i=>!prov(g,i));return f.length?f:arr};
+const firmRank=(g,tot,i)=>g.products.filter((_,k)=>!prov(g,k)&&tot[k]>tot[i]).length+1;
+const firmN=g=>g.products.filter((_,k)=>!prov(g,k)).length;
+const oldP=p=>{const d=priceDate(p);return !d||(Date.now()-new Date(d))/DAYMS>31};
+const priceX=(p)=>`${p.fx&&p.fx.eu===0?'<span class="impx">Import, geschätzt</span>':p.uvp&&p.mp>p.uvp*1.01?`<span class="ovx">${Math.round((p.mp/p.uvp-1)*100)} % über UVP</span>`:""}${p.mp!=null&&oldP(p)&&priceDate(p)?`<span class="oldx">Preis vom ${dmy(priceDate(p))}, veraltet</span>`:""}`;
+/* Preis einer Ausführung passend zum Hauptpreis: die günstigste kostet genau den Hauptpreis, keine liegt darunter (solche Einträge sind älter) */
+const cfgMain=(p,c)=>{const m=priceOf(p);if(m==null)return c.p;const lo=Math.min(...p.cfg.map(x=>x.p));return c.p===lo?m:Math.max(c.p,m)};
+const bigHint=p=>{let b=null;(p.cfg||[]).forEach(x=>(p.cfg||[]).forEach(y=>{const s=x.st||x.ssd,t=y.st||y.ssd;if(s&&t&&t>s&&(y.ram||0)>=(x.ram||0)&&y.p<x.p&&(!b||x.p-y.p>b[1].p-b[0].p))b=[y,x]}));return b?`${b[0].l} kostet mit ca. ${eur(b[0].p)} weniger als ${b[1].l} mit ca. ${eur(b[1].p)}. Prüfe beide Preise vor dem Kauf.`:""};
+/* Nur Geräte mit fester Wertung können Siegel gewinnen und in Bestenlisten stehen */
+function avail(g,i){return !prov(g,i)}"""
+
+# Rangliste, Geräteansicht, Vergleich, Startseite
+LISTS = [
+    ("const top=order.filter(i=>ok[i]).slice(0,3);", "const top=firmL(g,order.filter(i=>ok[i])).slice(0,3);"),
+    ("const lead=order.find(i=>ok[i]);", "const lead=order.find(i=>ok[i]&&!prov(g,i));"),
+    ("ok[i]&&i!==lead&&TV[lead]-TV[i]<1)", "ok[i]&&i!==lead&&!prov(g,i)&&TV[lead]-TV[i]<1)"),
+    ('<span class="r">Platz ${r+1}${sealHTML(g,i,1)}</span>', '<span class="r">${prov(g,i)?"Vorläufig":"Platz "+(r+1)}${sealHTML(g,i,1)}</span>'),
+    ('Magazine ${gr1(d.n)}</span>`:""})()}</span></span></button>`}).join("");\n  $("#top3")',
+     'Magazine ${gr1(d.n)}</span>`:""})()}${isImp(g,i)?" · Import, geschätzt":""}</span>${dlHTML(g,i)}</span></button>`}).join("");\n  $("#top3")'),
+    ("  let shown=0;\n  order.forEach((i,r)=>{", "  let shown=0,fr=0;\n  order.forEach((i,r)=>{"),
+    ('row.querySelector(".rk").textContent=ok[i]?(r+1):"–";', '{const k=row.querySelector(".rk"),v=prov(g,i);if(ok[i]&&!v)fr++;k.textContent=ok[i]?(v?"vorl.":fr):"–";k.classList.toggle("pvr",ok[i]&&v);if(v)k.title="Vorläufige Wertung, kein fester Platz"}'),
+    ('${isImp(g,i)?"China "+eur(rawPrice(p)):p.mp!=null', '${isImp(g,i)?"Import, geschätzt":p.mp!=null&&p.uvp!=null&&p.mp>p.uvp*1.01?`<span class="c4">${Math.round((p.mp/p.uvp-1)*100)} % über UVP</span>`:p.mp!=null'),
+    ('''<em class="pold">${esc(priceAgeTxt(p))}</em>`:""}`:`<span class="muted">Preis offen''', '''<em class="pold">${esc(priceAgeTxt(p))}${oldP(p)?", veraltet":""}</em>`:""}`:`<span class="muted">Preis offen'''),
+    ("""'<br><span class="tie-t">≈ gleichauf</span>':"");""", """'<br><span class="tie-t">≈ gleichauf</span>':"")+(prov(g,i)?'<br><span class="pvx">vorläufig</span>':"")+dlHTML(g,i);"""),
+    ("minmax(52px,.7fr)) 86px 72px`", "minmax(52px,.7fr)) 92px 88px`"),
+    ("p:fx.eu===0?Math.round(c.p*IMPX/10)*10:c.p};", "p:cfgMain(p,c)};"),
+    ("const topI=order.find(i=>ok[i]);", "const topI=firmL(g,order.filter(i=>ok[i]))[0];"),
+    (':"Platz 1 dieser Liste"}</span>', ':prov(g,topI)?"Meiste Punkte, vorläufig":"Platz 1 dieser Liste"}</span>'),
+    ("const rank=RKL.indexOf(i)+1,RKN=RKL.length;const tieR=RKL.findIndex(k=>R.tot[k]-R.tot[i]<1)+1;",
+     "const rank=firmRank(g,R.tot,i),RKN=firmN(g);const tieR=RKL.filter(k=>!prov(g,k)).findIndex(k=>R.tot[k]-R.tot[i]<1)+1;"),
+    ('<br>Platz ${rank} von ${RKN}${tieR<rank?', '<br>${prov(g,i)?\'<span class="pvx">Vorläufige Wertung</span>, ohne festen Platz\':`Platz ${rank} von ${RKN}`}${!prov(g,i)&&tieR<rank?'),
+    ('gleichauf mit Platz ${tieR}</span>`:""}</span></div>', 'gleichauf mit Platz ${tieR}</span>`:""}${dlHTML(g,i)}</span></div>'),
+    ('${imp?\' <span class="muted small">als Import</span>\':p.uvp!=null&&p.mp!=null&&p.uvp>p.mp', '${priceX(p)}${!imp&&p.uvp!=null&&p.mp!=null&&p.uvp>p.mp'),
+    ("${actHTML(g,i)}${alarmHTML(g,i)}${imp?impBox(g,i):\"\"}", "${prov(g,i)?`<div class=\"note\"><b>Vorläufige Wertung.</b> ${esc(DLWHY[g.id+\"|\"+p.n]||\"\")}</div>`:\"\"}${bigHint(p)?`<div class=\"note\"><b>Speicher-Tipp:</b> ${esc(bigHint(p))}</div>`:\"\"}${actHTML(g,i)}${alarmHTML(g,i)}${imp?impBox(g,i):\"\"}"),
+    ("<b>${eur(rawPrice(p))}</b></div><div class=\"mn\">Plus ca. 25 %", "<b>${eur(p.cn)}</b></div><div class=\"mn\">Plus ca. 25 %"),
+    ("China-Import, voll mitbewertet</b><p>Gleiche Formeln wie bei allen anderen, kann auch Testsieger werden.", "China-Import</b><p>Gleiche Formeln wie bei allen anderen."),
+    ('its.map(x=>`Platz ${rankOf(x)} von ${x.g.products.length}<span', 'its.map(x=>`${prov(x.g,x.i)?"Vorläufige Wertung":`Platz ${firmRank(x.g,Rof(x.g).tot,x.i)} von ${firmN(x.g)}`}<span'),
+    (""" <small>als Import</small>':""}</span>""", """ <small>Import, geschätzt</small>':""}</span>"""),
+    ('(dort Platz ${bestP.r} von ${n})', '(dort ${prov(g,i)?"nach Punkten ":""}Platz ${bestP.r} von ${n})'),
+    ("function stabOf(g,i){if(!g.profiles||", "function stabOf(g,i){if(prov(g,i)||!g.profiles||"),
+    ("x.fillText(`Platz ${rank} von ${ord.length}`,540,y+226);", 'x.fillText(prov(g,i)?"Vorläufige Wertung":`Platz ${firmRank(g,R.tot,i)} von ${firmN(g)}`,540,y+226);'),
+    ('x.fillText("China-Import, inkl. ca. 25 % Aufschlag"', 'x.fillText("Import, geschätzt"'),
+    ("const i=R.tot.indexOf(Math.max(...R.tot));const p=g.products[i];\n  h.classList.add", "const i=firmL(g,R.tot.map((_,k)=>k).sort((a,b)=>R.tot[b]-R.tot[a]))[0];const p=g.products[i];\n  h.classList.add"),
+    ("const top=R.tot.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]).slice(0,3);\n    const tiles", "const top=R.tot.map((v,i)=>[v,i]).filter(x=>avail(g,x[1])).sort((a,b)=>b[0]-a[0]).slice(0,3);\n    const tiles"),
+    ("<h2>Die Top 3 Handys</h2>", "<h2>Die Top 3 Handys</h2><p class=\"muted small\" style=\"margin:2px 0 0\">mit fester Wertung</p>"),
+    ("inklusive China-Importe 🇨🇳</span>", "nur Geräte mit fester Wertung</span>"),
+]
+
+# Berater: Preise wie in den Listen, wichtige Kategorien, schwächster Punkt, Begründung
+IMPCAT = r"""/* Wichtig ist eine Kategorie, wenn eine Antwort ihr Gewicht um mindestens 1 erhöht. Zählt sie dann mindestens 15 %,
+   soll die Empfehlung dort MINW erreichen, solange es im Budget so ein Gerät gibt. */
+const MINW=7.5;
+function impOf(a,V,W,C){
+  const have=new Set();C.forEach(c=>c.g.cats.forEach(k=>have.add(k.n)));const out=[];
+  Object.keys(V.w).forEach(n=>{if(!(V.w[n]>=1)||!have.has(n))return;const src=[];
+    a.q.forEach(q=>{if(!advWhen(q,V))return;const A=Q.adv.A[q.id];(Array.isArray(A)?A:[A]).forEach(v=>{const o=(q.a||[]).find(x=>x.v===v);if(o&&o.s&&o.s.w&&o.s.w[n]>0)src.push(o.l)})});
+    let sw=0;const g=(C.find(c=>c.g.cats.some(k=>k.n===n))||{}).g;if(g)g.cats.forEach(k=>sw+=Math.max(0,W[k.n]||0));const share=sw?W[n]/sw*100:0;
+    out.push({n,w:V.w[n],share,min:share>=15,src:[...new Set(src)]})});
+  return out.sort((x,y)=>(y.n==="Kamera")-(x.n==="Kamera")||y.w-x.w)}
+/* Verfehlt ein Gerät die Grenze bei etwas Wichtigem, passt es spürbar schlechter: 4 Prozentpunkte je fehlendem Notenpunkt */
+function impPen(C){C.forEach(c=>ADVX.imp.filter(x=>x.min).forEach(x=>{const v=catN(c,x.n);if(v!=null&&v<MINW)c.fit-=(MINW-v)*4}))}
+const impNeeds=I=>I.map(x=>[x.n+(x.min?": möglichst ab "+fmt(MINW)+" von 10":""),`zählt ${Math.round(x.share)} % bei deiner Empfehlung, weil: ${x.src.map(s=>"„"+s+"“").join(", ")}.`]);
+const catN=(c,n)=>{const ci=c.g.cats.findIndex(k=>k.n===n);return ci<0?null:catS(c.g,c.i,c.g.cats[ci])};
+const valT=(c,n)=>{const ci=c.g.cats.findIndex(k=>k.n===n);return fmt(catS(c.g,c.i,c.g.cats[ci]))+(estCat(c.g,c.i,ci)?", geschätzt":"")};
+/* Kandidaten im Budget nacheinander auf die wichtigen Kategorien eingrenzen. Bleibt keiner übrig, gilt die Grenze nicht. */
+function floorL(L){((ADVX&&ADVX.imp)||[]).filter(x=>x.min).forEach(x=>{const k=L.filter(c=>c.g&&(catN(c,x.n)==null||catN(c,x.n)>=MINW));if(k.length)L=k});return L}
+function impNotes(e){const out=[];((ADVX&&ADVX.imp)||[]).filter(x=>x.min).forEach(x=>{const v=catN(e,x.n);if(v==null)return;const ci=e.g.cats.findIndex(k=>k.n===x.n);
+  if(v<MINW)out.push(`**${x.n}** ist dir wichtig, aber in deinem Budget erreicht kein passendes Gerät ${fmt(MINW)} von 10. Die Empfehlung hat ${valT(e,x.n)}.`);
+  else if(estCat(e.g,e.i,ci))out.push(`**${x.n}:** Die Note ${fmt(v)} der Empfehlung ist geschätzt, ein Labortest fehlt noch. Schau dir vor dem Kauf einen Test an.`)});return out}
+function impCons(c){return ((ADVX&&ADVX.imp)||[]).filter(x=>x.min).map(x=>[x,catN(c,x.n)]).filter(x=>x[1]!=null&&x[1]<MINW).map(([x])=>`${x.n} nur ${valT(c,x.n)}, obwohl dir das wichtig ist.`)}
+"""
+
+ADVISOR = [
+    ("/* ---------- Auswahl der drei Pakete ---------- */", IMPCAT + "/* ---------- Auswahl der drei Pakete ---------- */"),
+    ("  const inB=C.filter(c=>c.price<=B*1.05);", "  let inB=C.filter(c=>c.price<=B);if(!inB.length)inB=C.filter(c=>c.price<=B*1.05);inB=floorL(inB);"),
+    # Preise ungerundet wie in den Listen
+    ("let price=c.p*(fx.sf||1);if(isPh&&fx.eu===0)price=c.p*IMPX;price=rnd10(price);", "const price=Math.round(cfgMain(p,c));"),
+    ("price:rnd10(pr),fit:", "price:Math.round(pr),fit:"),
+    ("price:rnd10(price),fit:q+bon-pen", "price:Math.round(price),fit:q+bon-pen"),
+    ("price:rnd10(price),fit:q,raw:q,av", "price:Math.round(price),fit:q,raw:q,av"),
+    # Handys und Laptops
+    ("  const obj=c=>c.fit-(bud?c.price/bud*4:c.price/1000);\n\n", "  const obj=c=>c.fit-(bud?c.price/bud*4:c.price/1000);\n  ADVX.imp=impOf(a,V,W,C);needs.push(...impNeeds(ADVX.imp));impPen(C);\n"),
+    ("  const best=C.reduce((m,c)=>c.raw>m.raw?c:m);", "  notes.push(...impNotes(r.emp));\n  const best=C.reduce((m,c)=>c.raw>m.raw?c:m);"),
+    (".map(cat=>({n:cat.n,v:catVal(g,c.i,cat,c.p.fx||{},c.c.gpu!=null?c.c.gpu:(c.p.fx||{}).gpu,isPh),w:W2[cat.n]})).sort((x,y)=>y.w*y.v-x.w*x.v).slice(0,3);\n    const pros=strong.map(s=>`**${s.n}** ${fmt(s.v)} von 10`);",
+     ".map(cat=>({n:cat.n,v:catS(g,c.i,cat),w:W2[cat.n]})).sort((x,y)=>y.w*y.v-x.w*x.v).slice(0,3);\n    const pros=strong.filter(s=>s.v>=7).map(s=>`**${s.n}** ${valT(c,s.n).replace(/^([0-9]+,[0-9])/,`$1 von 10`)}`);"),
+    ("    const cons=[...c.cons];\n    const lv=", "    const cons=[...impCons(c),...c.cons];if(bigHint(c.p))cons.push(bigHint(c.p));\n    const lv="),
+    # Einfacher Berater
+    ('const needs=V.needs.length?V.needs:[["Deine Prioritäten",Object.keys(W).filter(k=>W[k]>0).sort((x,y)=>W[y]-W[x]).slice(0,3).join(", ")]];',
+     'const I=ADVX.imp=impOf(a,V,W,C);impPen(C);const hv=new Set(C.flatMap(c=>c.g.cats.map(k=>k.n)));const needs=[...V.needs,...impNeeds(I)];if(!needs.length)needs.push(["Ausgewogenes Gerät","am meisten zählen "+Object.keys(W).filter(k=>W[k]>0&&hv.has(k)).sort((x,y)=>W[y]-W[x]).slice(0,3).join(", ")+"."]);'),
+    ("v:catS(c.g,c.i,cat),w:W[cat.n]})).sort((x,y)=>y.w*y.v-x.w*x.v).slice(0,3);\n    const cons=[];", "v:catS(c.g,c.i,cat),w:W[cat.n]})).sort((x,y)=>y.w*y.v-x.w*x.v).slice(0,3);\n    const cons=impCons(c);"),
+    ("pros:strong.map(s=>`**${s.n}** ${fmt(s.v)} von 10`),cons}};", "pros:strong.filter(s=>s.v>=7).map(s=>`**${s.n}** ${valT(c,s.n).replace(/^([0-9]+,[0-9])/,`$1 von 10`)}`),cons}};"),
+    ("Das günstigste passende kostet ca. ${eur(r.emp.price)}.`]:[];", "Das günstigste passende kostet ca. ${eur(r.emp.price)}.`]:[];notes.push(...impNotes(r.emp));"),
+    # Teilnoten wie auf der Geräteseite, schwächster Punkt = niedrigste Teilnote
+    ("v:X.simple?catS(c.g,c.i,cat):catVal(c.g,c.i,cat,fx,gpu,X.isPh)}));", "v:catS(c.g,c.i,cat)}));"),
+    ("  const pros=[],con=[];const X=ADVX;let arr=null", "  const pros=[],con=[];const X=ADVX;const T=c.g?c:o&&o.g?{g:o.g,i:o.i}:null;const loOf=A=>A.reduce((m,x)=>x.v<m.v?x:m).n;const iw=new Set(((X&&X.imp)||[]).filter(x=>x.min).map(x=>x.n));let arr=null"),
+    ("    const maxw=Math.max(0,...arr.map(o=>o.w));\n", ""),
+    ('imp.filter(o=>o.v>=7).slice(0,2).forEach(o=>pros.push({n:o.n,t:`${o.n} ${ADJ(o.v)} (${fmt(o.v)})${o.w>=maxw*0.8?", das ist dir wichtig":""}`}));',
+     'imp.filter(o=>o.v>=7&&o.n!==loOf(arr)).slice(0,2).forEach(o=>pros.push({n:o.n,t:`${o.n} ${ADJ(o.v)} (${valT(T,o.n)})${iw.has(o.n)?", das ist dir wichtig":""}`}));'),
+    ("imp.filter(x=>x.v>=7.5).slice(0,2).forEach(x=>pros.push({n:x.n,t:`${x.n} ${ADJ(x.v)} (${fmt(x.v)})`}));", "imp.filter(x=>x.v>=7.5&&x.n!==loOf(arr)).slice(0,2).forEach(x=>pros.push({n:x.n,t:`${x.n} ${ADJ(x.v)} (${valT(T,x.n)})`}));"),
+    ("arr.filter(x=>x.v>=8.5&&!pros.some(p=>p.n===x.n)).sort((a,b)=>b.v-a.v).slice(0,2-pros.length).forEach(x=>pros.push({n:x.n,t:`${x.n} ${ADJ(x.v)} (${fmt(x.v)})`}));",
+     "arr.filter(x=>x.v>=8.5&&x.n!==loOf(arr)&&!pros.some(p=>p.n===x.n)).sort((a,b)=>b.v-a.v).slice(0,2-pros.length).forEach(x=>pros.push({n:x.n,t:`${x.n} ${ADJ(x.v)} (${valT(T,x.n)})`}));"),
+    ('''  if(arr){const used=new Set(pros.map(p=>p.n));const weak=(imp.length?imp:arr).filter(x=>x.v<7.5&&!used.has(x.n)).sort((a,b)=>a.v-b.v)[0];
+    if(weak)con.push(`${weak.n} nur ${ADJ(weak.v)} (${fmt(weak.v)})`);else{const lo=arr.filter(x=>!used.has(x.n)).sort((a,b)=>a.v-b.v)[0];if(lo)con.push(`Schwächster Punkt: ${lo.n} (${fmt(lo.v)})`)}}
+  return {pros:P.slice(0,3),con:con[0]||""};''',
+     '''  if(arr&&arr.length){const lo=loOf(arr),v=arr.find(x=>x.n===lo).v;con.length=Math.min(con.length,1);con.push(`Schwächster Punkt: ${lo}, ${ADJ(v)} (${valT(T,lo)})${v<MINW&&iw.has(lo)?", obwohl dir das wichtig ist":""}`)}
+  return {pros:P.slice(0,3),con};'''),
+    ('${w.con?`<li class="no"><b>–</b><span>${esc(w.con)}</span></li>`:""}', '${w.con.map(t=>`<li class="no"><b>–</b><span>${esc(t)}</span></li>`).join("")}'),
+    # Top 5: Empfehlung immer dabei, mit Begründung, wenn sie nicht oben steht
+    ('  if(top.length<2)return "";\n  const name=c=>', '''  if(r.emp&&!top.some(c=>c.key===r.emp.key)){top.length=Math.min(top.length,4);top.push(r.emp)}
+  if(top.length<2)return "";
+  const name=c=>'''),
+    ("  return `<div class=\"t5\"><h3>Deine Top ${top.length}</h3>", '''  const wy=(()=>{const f=top[0],e=r.emp;if(!e||f.key===e.key)return "";const d=pct(f)-pct(e),m=c=>((ADVX&&ADVX.imp)||[]).filter(x=>x.min&&c.g&&catN(c,x.n)!=null&&catN(c,x.n)<MINW)[0],mf=m(f);
+    const lead=`Warum steht die Empfehlung ${name(e)} nicht auf Platz 1? `;
+    if(mf&&!m(e))return lead+`${name(f)} erreicht bei ${mf.n} nur ${valT(f,mf.n)} von 10, und das ist dir wichtig.`;
+    if(f.price>e.price)return lead+`${name(f)} passt ${d>0?`nur ${d} ${d===1?"Prozentpunkt":"Prozentpunkte"} besser`:"genauso gut"}, kostet aber ${eur(f.price-e.price)} mehr.`;
+    return lead+`Beide passen gerundet gleich gut. Genau gerechnet liegt die Empfehlung minimal vorn, ${name(f)} ist dafür ${f.price<e.price?eur(e.price-f.price)+" günstiger":"gleich teuer"}.`})();
+  return `<div class="t5"><h3>Deine Top ${top.length}</h3>'''),
+    ('Darunter jeweils, warum es passt und der größte Haken.</p>', 'Darunter jeweils, warum es passt und wo es schwächer ist. Teilnoten von 1 bis 10 wie in der Rangliste.</p>${wy?`<p class="t5why">${esc(wy)}</p>`:""}'),
+    ('''· über Budget":""}</span><div class="t5b">''', '''· über Budget":""}</span>${o&&o.i>=0?priceX(o.g.products[o.i])+(prov(o.g,o.i)?`<span class="dlx"><span class="pvx">Vorläufige Wertung</span></span>`:"")+dlHTML(o.g,o.i):""}<div class="t5b">'''),
+    ('<div class="pi-r"><span class="num">${it.p!=null?eur(it.p):""}</span>', '<div class="pi-r"><span class="num">${it.p!=null?eur(it.p):""}</span>${it.g&&findP(it.g[0],it.g[1])?priceX(findP(it.g[0],it.g[1]).p)+(prov(findP(it.g[0],it.g[1]).g,findP(it.g[0],it.g[1]).i)?`<span class="impx">vorläufige Wertung</span>`:""):""}'),
+    ("Speicher lässt sich bei Handys nicht erweitern.", "Speicher lässt sich bei den meisten Handys nicht erweitern."),
+    ("why.push(c.l+\" ca. \"+eur(cfgP.p)+(fx.eu===0?\" (Import)\":\"\"))", "why.push(c.l+\" ca. \"+eur(cfgP.p)+(fx.eu===0?\" (Import, geschätzt)\":\"\"))"),
+]
