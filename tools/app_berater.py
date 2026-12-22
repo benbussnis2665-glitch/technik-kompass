@@ -15,6 +15,8 @@ const firmRank=(g,tot,i)=>g.products.filter((_,k)=>!prov(g,k)&&tot[k]>tot[i]).le
 const firmN=g=>g.products.filter((_,k)=>!prov(g,k)).length;
 const oldP=p=>{const d=priceDate(p);return !d||(Date.now()-new Date(d))/DAYMS>31};
 const priceX=(p)=>`${p.fx&&p.fx.eu===0?'<span class="impx">Import, geschätzt</span>':p.uvp&&p.mp>p.uvp*1.01?`<span class="ovx">${Math.round((p.mp/p.uvp-1)*100)} % über UVP</span>`:""}${p.mp!=null&&oldP(p)&&priceDate(p)?`<span class="oldx">Preis vom ${dmy(priceDate(p))}, veraltet</span>`:""}`;
+/* Preis einer Ausführung passend zum Hauptpreis: die günstigste kostet genau den Hauptpreis, keine liegt darunter (solche Einträge sind älter) */
+const cfgMain=(p,c)=>{const m=priceOf(p);if(m==null)return c.p;const lo=Math.min(...p.cfg.map(x=>x.p));return c.p===lo?m:Math.max(c.p,m)};
 const bigHint=p=>{let b=null;(p.cfg||[]).forEach(x=>(p.cfg||[]).forEach(y=>{const s=x.st||x.ssd,t=y.st||y.ssd;if(s&&t&&t>s&&(y.ram||0)>=(x.ram||0)&&y.p<x.p&&(!b||x.p-y.p>b[1].p-b[0].p))b=[y,x]}));return b?`${b[0].l} kostet mit ca. ${eur(b[0].p)} weniger als ${b[1].l} mit ca. ${eur(b[1].p)}. Prüfe beide Preise vor dem Kauf.`:""};
 /* Nur Geräte mit fester Wertung können Siegel gewinnen und in Bestenlisten stehen */
 function avail(g,i){return !prov(g,i)}"""
@@ -33,6 +35,7 @@ LISTS = [
     ('''<em class="pold">${esc(priceAgeTxt(p))}</em>`:""}`:`<span class="muted">Preis offen''', '''<em class="pold">${esc(priceAgeTxt(p))}${oldP(p)?", veraltet":""}</em>`:""}`:`<span class="muted">Preis offen'''),
     ("""'<br><span class="tie-t">≈ gleichauf</span>':"");""", """'<br><span class="tie-t">≈ gleichauf</span>':"")+(prov(g,i)?'<br><span class="pvx">vorläufig</span>':"")+dlHTML(g,i);"""),
     ("minmax(52px,.7fr)) 86px 72px`", "minmax(52px,.7fr)) 92px 88px`"),
+    ("p:fx.eu===0?Math.round(c.p*IMPX/10)*10:c.p};", "p:cfgMain(p,c)};"),
     ("const topI=order.find(i=>ok[i]);", "const topI=firmL(g,order.filter(i=>ok[i]))[0];"),
     (':"Platz 1 dieser Liste"}</span>', ':prov(g,topI)?"Meiste Punkte, vorläufig":"Platz 1 dieser Liste"}</span>'),
     ("const rank=RKL.indexOf(i)+1,RKN=RKL.length;const tieR=RKL.findIndex(k=>R.tot[k]-R.tot[i]<1)+1;",
@@ -83,7 +86,7 @@ ADVISOR = [
     ("/* ---------- Auswahl der drei Pakete ---------- */", IMPCAT + "/* ---------- Auswahl der drei Pakete ---------- */"),
     ("  const inB=C.filter(c=>c.price<=B*1.05);", "  let inB=C.filter(c=>c.price<=B);if(!inB.length)inB=C.filter(c=>c.price<=B*1.05);inB=floorL(inB);"),
     # Preise ungerundet wie in den Listen
-    ("price=c.p*IMPX;price=rnd10(price);", "price=c.p*IMPX;price=Math.round(price);"),
+    ("let price=c.p*(fx.sf||1);if(isPh&&fx.eu===0)price=c.p*IMPX;price=rnd10(price);", "const price=Math.round(cfgMain(p,c));"),
     ("price:rnd10(pr),fit:", "price:Math.round(pr),fit:"),
     ("price:rnd10(price),fit:q+bon-pen", "price:Math.round(price),fit:q+bon-pen"),
     ("price:rnd10(price),fit:q,raw:q,av", "price:Math.round(price),fit:q,raw:q,av"),
