@@ -81,7 +81,7 @@ $$(".srch").forEach(function(box){
     var ws=n.split(" ");items=IDX.filter(function(x){return ws.every(function(w){return x.k.indexOf(w)>=0})});
     items.sort(function(a,b){var sa=norm(a.n).indexOf(n)===0?1:0,sb=norm(b.n).indexOf(n)===0?1:0;return sb-sa||b.s-a.s});
     items=items.slice(0,8);sel=-1;
-    res.innerHTML=items.length?items.map(function(x,i){return '<a class="sr-i" role="option" id="sr'+i+'" href="'+x.u+'"><span class="th">'+(x.i?'<img src="'+x.i+'" alt="" loading="lazy">':'')+'</span><span><b>'+esc(x.n)+'</b><small>'+esc(x.g)+' · Platz '+x.r+'</small></span><span class="sc sm t'+tier(x.s)+'">'+Math.round(x.s)+(x.e?'<small title="teils geschätzt">≈</small>':'')+'</span></a>'}).join("")
+    res.innerHTML=items.length?items.map(function(x,i){return '<a class="sr-i" role="option" id="sr'+i+'" href="'+x.u+'"><span class="th">'+(x.i?'<img src="'+x.i+'" alt="" loading="lazy">':'')+'</span><span><b>'+esc(x.n)+'</b><small>'+esc(x.g)+(x.r?' · Platz '+x.r:' · vorläufig')+'</small></span><span class="sc sm t'+tier(x.s)+'">'+Math.round(x.s)+(x.v||x.e?'<small title="'+(x.v?'vorläufige Wertung':'teils geschätzt')+'">≈</small>':'')+'</span></a>'}).join("")
       :'<div class="sr-none">Nichts gefunden. Versuch es mit einer Marke, zum Beispiel „Samsung“ oder „Sony“.</div>';
     box.classList.add("open")}
   inp.addEventListener("focus",function(){loadIdx()});
@@ -97,12 +97,12 @@ document.addEventListener("keydown",function(e){if(e.key==="/"&&!/input|textarea
 
 /* ---------- Rangliste sortieren und filtern ---------- */
 $$("[data-rank]").forEach(function(wrap){
-  var list=$(".rl",wrap),rows=$$(".rr",list),cnt=$("[data-cnt]",wrap),by="score",max=Infinity;
+  var list=$(".rl",wrap),rows=$$(".rr",list),cnt=$("[data-cnt]",wrap),by="score",max=Infinity,firm=false;
   function apply(anim){var vis=0,old=null;
     if(anim===true&&!RED&&list.animate){old=new Map();rows.forEach(function(r){r.classList.remove("rv","wait");r.classList.add("in");if(r.offsetParent)old.set(r,r.getBoundingClientRect().top)})}
     var s=rows.slice().sort(function(a,b){var pa=+a.dataset.p||1e9,pb=+b.dataset.p||1e9;
       if(by==="price")return pa-pb;if(by==="value")return (+b.dataset.v||0)-(+a.dataset.v||0);return (+a.dataset.r)-(+b.dataset.r)});
-    s.forEach(function(r){var p=+r.dataset.p;var ok=max===Infinity||(p&&p<=max);r.hidden=!ok;if(ok)vis++;r.classList.toggle("fold",ok&&small()&&!open&&vis>FOLD);list.appendChild(r)});
+    s.forEach(function(r){var p=+r.dataset.p;var ok=(max===Infinity||(p&&p<=max))&&!(firm&&"pv" in r.dataset);r.hidden=!ok;if(ok)vis++;r.classList.toggle("fold",ok&&small()&&!open&&vis>FOLD);list.appendChild(r)});
     var em=$(".empty",wrap);if(em)em.hidden=vis>0;if(cnt)cnt.textContent=vis+" von "+rows.length;
     more.hidden=!small()||vis<=FOLD;more.textContent=open?"Weniger anzeigen":"Alle "+vis+" anzeigen";more.setAttribute("aria-expanded",open);
     /* Zeilen gleiten an ihren neuen Platz. Nur was im Bild ist, wird bewegt. */
@@ -122,6 +122,7 @@ $$("[data-rank]").forEach(function(wrap){
   thumb();window.addEventListener("resize",thumb,{passive:true});
   $$(".seg button",wrap).forEach(function(b){b.addEventListener("click",function(){by=b.dataset.sort;$$(".seg button",wrap).forEach(function(x){x.setAttribute("aria-pressed",x===b)});thumb();apply(true)})});
   var sl=$("select",wrap);if(sl)sl.addEventListener("change",function(){max=sl.value?+sl.value:Infinity;apply(true)});
+  var fc=$("[data-firm]",wrap);if(fc)fc.addEventListener("change",function(){firm=fc.checked;apply(true)});
 });
 
 /* ---------- Handy: lange Blöcke kürzen (data-fold = Anzahl, die stehen bleibt) ---------- */
@@ -132,6 +133,9 @@ $$("[data-fold]").forEach(function(box){var n=+box.dataset.fold,kids=[].slice.ca
 
 /* ---------- Preise älter als 30 Tage markieren (Datum steht im HTML) ---------- */
 $$(".pold[data-pd]").forEach(function(el){if(Date.now()-new Date(el.dataset.pd+"T00:00:00")>31*864e5){el.hidden=false;var m=el.nextElementSibling;if(m&&m.hasAttribute("data-mp"))m.hidden=true}});
+
+/* Preis-Tipp nur mit Preisen, die höchstens 30 Tage alt sind */
+$$("[data-tipd]").forEach(function(el){if(Date.now()-new Date(el.dataset.tipd+"T00:00:00")>31*864e5)el.textContent="Kein Preis-Tipp: Dafür fehlen Preise, die höchstens 30 Tage alt sind."});
 
 /* ---------- News-Kalender (Startseite) ---------- */
 $$("[data-ncal]").forEach(function(box){
