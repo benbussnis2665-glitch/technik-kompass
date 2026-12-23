@@ -8,6 +8,8 @@
 - Ranglisten zeigen feste Wertungen zuerst, vorläufige darunter. Bei CSS- oder JS-Änderung `CSS_V` in `tools/build.py` erhöhen.
 - Vor dem Push prüfen: `python3 tools/build.py` läuft ohne Fehler und meldet mindestens 1.200 Seiten.
 - Gleichstand: Liegt Platz 2 weniger als 1 Punkt hinter Platz 1 (ungerundet), heißt niemand „Testsieger“, sondern alle Betroffenen „Gleichauf an der Spitze“. Das macht der Build. Auch in Texten (News, `uses`, `tiktok.json`) so schreiben.
+- Das Jahr in Titeln setzt der Build selbst, `pages.yml` baut dafür am 1. Januar neu. In eigenen Texten kein Jahr fest eintragen. Seitentitel kürzt `fit_title()` auf möglichst 65 Zeichen.
+- Neuer Bereich oder neues Bereichsbild: `node tools/og.js` (Vorschaubilder in `assets/og/`). Neue Rangliste, deren Name nicht zu „Die besten …“ passt: in `BEST` (`tools/build.py`) eintragen.
 - `src/calc.json` entsteht mit `tools/scores.js` und wird immer mitcommittet.
 - Meldet der Build „app_shell.py: Stelle … gefunden“, hat sich `src/original.html` an dieser Stelle geändert: Suchtext in `tools/app_shell.py` anpassen, nicht die Prüfung entfernen.
 
@@ -27,6 +29,8 @@
 - Größere Speicherversion günstiger als die kleinere: beide Preise prüfen, bevor sie eingetragen werden.
 - Shopify-Shops (z. B. hifi.shop) zeigen je nach Land andere Preise: immer mit Cookie `localization=DE; cart_currency=EUR` abrufen.
 - Nicht lieferbar oder ausverkauft ist kein Preis. Sperren nicht umgehen.
+- Versandkosten des angezeigten Preises als Zahl in `vk` (z. B. `59.9`). Die Seite zeigt sie am Preis. Neuer Preis: `vk` mit ändern oder entfernen.
+- Der Build meldet „PREISREGEL verletzt“ (Marktplatz, OTTO ohne geprüften Verkäufer, ohne Datum). Diese Preise zuerst ersetzen. Verkauft OTTO selbst, „Verkauf durch OTTO“ in `pn` schreiben.
 - Import-Geräte (`fx.eu` = 0): in `mp`, `cfg` und `ph` nur den umgerechneten China-Preis eintragen, den Aufschlag rechnet die Anzeige dazu.
 
 ## Datenlage und Anzeige (Regeln von Ben, 22.12.2026)

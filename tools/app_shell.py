@@ -59,7 +59,7 @@ h1{font-weight:750;letter-spacing:-.035em}h2,h3{letter-spacing:-.02em}
 .st-past{background:var(--card-2);color:var(--muted)}
 .dlx{display:block;margin-top:2px;font-size:12px;line-height:1.4;color:var(--muted);font-weight:400}.dlx i{font-style:normal;white-space:nowrap}.dlx i:not(:last-child)::after{content:"·";margin-left:4px}.pod .dlx{white-space:normal}.rr .pold{white-space:normal}.rr .dlx{font-size:11px}.rr .dlx i{display:block}.rr .dlx i:not(:last-child)::after{content:none}.dlx .g,.pvx{color:var(--a3)}.pvx{font-weight:600}
 .rr .rk.pvr{font-size:10px;line-height:1.2;color:var(--muted)}.t5why{margin:10px 0 0;padding:10px 14px;border-radius:12px;background:var(--blue-soft);font-size:14.5px;line-height:1.5}
-.oldx,.impx,.ovx{display:block;font-size:12px;font-weight:500;color:var(--muted)}.impx{color:var(--a3)}.ovx{color:var(--a4)}
+.oldx,.impx,.ovx,.vkx{display:block;font-size:12px;font-weight:500;color:var(--muted)}.impx{color:var(--a3)}.ovx{color:var(--a4)}
 .tieb b{display:block}.tieb .tn{display:block;margin-top:2px;color:var(--ink)}
 @media (max-width:760px){
   .bar-in{padding:0 16px;gap:10px;height:60px}

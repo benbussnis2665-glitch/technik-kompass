@@ -27,6 +27,21 @@ def price_is_old(p, today):
     d = price_date(p)
     return bool(d and (today - d).days > MAX_AGE)
 
+MARKET = re.compile(r"Marktplatz|Marketplace|Verkäufer|\beBay\b|Kaufland|\bAmazon\b", re.I)
+
+def shop_rule(p):
+    """Verstoß gegen die Preisregeln (CLAUDE.md) in der Hauptquelle: „Marktplatz“, „OTTO ohne geprüften Verkäufer“ oder None.
+    Geprüft wird nur der erste Teil von pn, weitere Angebote dahinter sind Zusatzinfo."""
+    pn = p.get("pn") or ""
+    head = re.split(r" · |; ", pn)[0]
+    if MARKET.search(head) or "eBay-Händler" in pn: return "Marktplatz"
+    if re.search(r"\bOTTO\b", head) and "Verkauf durch OTTO" not in pn: return "OTTO ohne geprüften Verkäufer"
+    return None
+
+def is_gone(p):
+    """Nicht lieferbar: kein Preis oder nicht mehr regulär im Handel. Dafür gibt es keinen aktuellen Preis mehr."""
+    return p.get("mp") is None or (p.get("pn") or "").startswith("Nicht mehr regulär im Handel")
+
 def _month_end(y, m):
     return datetime.date(y + m // 12, m % 12 + 1, 1) - datetime.timedelta(1)
 
@@ -69,17 +84,21 @@ def report(data, scores, today, short=False, every=False):
     news = data.get("news", [])
     past = [n for n in news if news_is_past(n, today)]
     blind = [n for n in news if n.get("st") == "bald" and not news_end(n, today)]
-    rows, n10, rest = [], 0, 0
+    rows, n10, rest, shops = [], 0, 0, {}
     for g in data["groups"]:
         it = scores[g["id"]]["items"]
         for r, i in enumerate(sorted(range(len(it)), key=lambda i: -it[i]["tot"]), 1):
             p = g["products"][i]
-            if p.get("mp") is None or not price_is_old(p, today): continue
+            if is_gone(p): continue
+            if v := shop_rule(p): shops.setdefault(v, []).append(f"{p['n']} ({g['id']} Platz {r})")
+            if not price_date(p): shops.setdefault("ohne Datum", []).append(f"{p['n']} ({g['id']} Platz {r})")
+            if not price_is_old(p, today): continue
             if r <= 10: n10 += 1
             else: rest += 1
             if r <= 10 or every: rows.append((not (r == 1 and g["id"] in HOME), r > 10, price_date(p), g["id"], r, p))
     print(f"Veraltet: {len(past)} Termine vorbei, {len(blind)} „Bald“-Meldungen ohne auswertbaren Termin, "
           f"{n10} Preise in den Top 10 und {rest} weitere älter als {MAX_AGE} Tage")
+    for k, L in sorted(shops.items()): print(f"PREISREGEL verletzt, {k}: {len(L)} Preise: " + ", ".join(L))
     if short: return
     for n in past: print(f"  TERMIN  {n['id']}: {n['t']} ({n.get('d') or n.get('w')})")
     for n in blind: print(f"  FELD „bis“ FEHLT  {n['id']}: {n['t']} ({n.get('w')})")

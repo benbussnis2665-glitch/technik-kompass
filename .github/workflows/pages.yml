@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:  # 1. Januar kurz nach Mitternacht (deutsche Zeit): neues Jahr in allen Titeln, der zweite Lauf ist Reserve
+    - cron: "10 23 31 12 *"
+    - cron: "10 3 1 1 *"
 permissions:
   contents: read
   pages: write
