@@ -4,7 +4,8 @@
 von build.py (Seiten) und app_shell.py (Berater), damit beide immer dasselbe zeigen.
 
 Vorläufig ist eine Wertung, wenn mehr als MAX_EST Prozent geschätzt sind oder eine Kategorie mit mindestens
-CAT_MIN Prozent Gewicht komplett geschätzt ist (von Ben am 23.12.2026 so festgelegt).
+CAT_MIN Prozent Gewicht komplett geschätzt ist (von Ben am 23.12.2026 so festgelegt). Ebenfalls vorläufig ist sie,
+wenn sie zu 100 Prozent auf Einstufungen ohne verlinkten Test beruht, also weder Messwert noch Test dahintersteht.
 """
 import re
 from urllib.parse import urlparse
@@ -101,12 +102,15 @@ def rate(g, calc, i):
     text = "geschätzt" in (dq.get("basis") or "")
     U = 0.0 if linked else T  # Einstufung ohne verlinkten Test
     T -= U
+    bare = _round100([M, T, S, U])[3] == 100  # weder Messwert noch Datenblatt noch verlinkter Test
     return {"m": M, "t": T, "s": S, "u": U, "pct": _round100([M, T, S, U]), "linked": linked, "full": full, "provcat": provcat,
             "unk": bool(text and S < 1e-6),  # Notiz nennt Schätzungen, aber nicht welche
-            "prov": S > MAX_EST + 1e-6 or bool(provcat)}
+            "bare": bare,
+            "prov": S > MAX_EST + 1e-6 or bool(provcat) or bare}
 
 def why_prov(d):
     """Begründung für „Vorläufige Wertung“ in einem Satz."""
+    if d["bare"]: return "Die Wertung beruht komplett auf Einstufungen ohne verlinkten Test, Messwerte oder Testurteile fehlen noch."
     a = [f'{" und ".join(d["provcat"])} {"sind" if len(d["provcat"]) > 1 or " & " in d["provcat"][0] else "ist"} komplett geschätzt'] if d["provcat"] else []
     if d["s"] > MAX_EST: a.append(f'{d["pct"][2]} % der Wertung sind geschätzt')
     return ", ".join(a) + ", Messwerte oder Testurteile dafür fehlen noch."

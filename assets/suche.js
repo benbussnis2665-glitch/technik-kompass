@@ -1,5 +1,6 @@
 /* Technik Kompass – Suche für die Seite und den Berater: Umlaute, Tippfehler, Synonyme, Treffer im Namen zuerst.
-   TKSuche(Eingabe, Liste) erwartet Einträge mit n (Name), c (Id der Rangliste), g (Titel der Rangliste), b (Untertitel), s (Punkte). */
+   TKSuche(Eingabe, Liste, mitRanglisten) erwartet Einträge mit n (Name), c (Id der Rangliste), g (Titel der Rangliste), b (Untertitel), s (Punkte).
+   Füllwörter („günstiges“, „bestes“, „kaufen“) zählen nicht. Mit mitRanglisten stehen passende Ranglisten oben (Einträge mit cat, brauchen u in der Liste). */
 (function(){
 "use strict";
 /* ae/oe/ue wie ä/ö/ü behandeln, damit „Kopfhoerer“ und „Kopfhörer“ gleich sind */
@@ -16,6 +17,10 @@ var KW={handys:"handy smartphone telefon phone",tvs:"fernseher smart tv oled qle
   soundbars:"soundbar tv lautsprecher",hifi:"lautsprecher boxen hifi",multiroom:"lautsprecher wlan box",bluetooth:"lautsprecher bluetooth box party",avr:"av receiver verstärker",
   "hk-front":"lautsprecher heimkino","hk-center":"lautsprecher heimkino center","hk-sub":"subwoofer bass heimkino","hk-atmos":"lautsprecher heimkino dolby atmos","hk-sets":"heimkino set lautsprecher",
   robots:"saugroboter staubsauger roboter",stickvacs:"staubsauger akkusauger",wetvacs:"wischsauger nass trocken sauger",mowers:"mähroboter rasenmäher",airfryers:"airfryer heissluftfritteuse",coffee:"kaffeemaschine kaffeevollautomat",washers:"waschmaschine"};
+/* Wörter ohne eigene Bedeutung. Sie fallen nur weg, wenn danach noch etwas übrig ist. */
+var FILL={};("günstig günstige günstiges günstiger günstigen günstigste günstigstes günstigster billig billige billiges billiger billigste billigstes preiswert preiswerte preiswertes preiswerter gut gute gutes guter guten beste bestes bester besten top neu neue neues neuer neueste neuestes test tests testsieger vergleich rangliste empfehlung kaufen welche welches welcher "+
+  "der die das ein eine einen einem einer und oder für mit unter bis um ab zu zum zur von im in euro eur preis preise").split(" ").forEach(function(w){FILL[norm(w)]=1});
+function strip(q){var w=q.replace(/\b(unter|bis|fur|um|ab|max|maximal) \d+( euro| eur)?\b/g," ").replace(/\b\d+ (euro|eur)\b/g," ").split(" ").filter(function(x){return x&&!FILL[x]});return w.length?w.join(" "):q}
 /* Kurzformen und andere Namen einzelner Geräte */
 var SYN={ps5:"playstation 5",ps:"playstation",playstation5:"playstation 5",switch2:"switch 2",xsx:"xbox series x",xss:"xbox series s",mbp:"macbook pro",mba:"macbook air",fritzbox:"fritz box",airpod:"airpods",
   s26u:"s26 ultra",s25u:"s25 ultra",glotze:"fernseher",iwatch:"apple watch",applewatch:"apple watch"};
@@ -34,6 +39,7 @@ function part(w,k,fuzzy){
   if(k.nw.some(function(t){return t.indexOf(w)===0}))return 100;
   if(w.length>=3&&k.n.indexOf(w)>=0)return 80;
   if(w.length>=4&&/\d/.test(w)&&k.nc.indexOf(w)>=0)return 90;
+  if(k.gw.indexOf(w)>=0)return 60;
   if(k.gw.some(function(t){return t.indexOf(w)===0}))return 50;
   if(w.length>=4&&k.g.indexOf(w)>=0)return 40;
   if(k.bw.some(function(t){return t.indexOf(w)===0}))return 20;
@@ -47,5 +53,30 @@ function run(ws,q,L,fuzzy){var out=[];
     s/=ws.length;if(k.n===q)s+=60;else if(k.n.indexOf(q)===0)s+=20;if(ws.length>1&&(" "+k.g+" ").indexOf(" "+q+" ")>=0)s+=90;
     out.push([s,x])});
   return out.sort(function(a,b){return b[0]-a[0]||b[1].s-a[1].s}).map(function(o){return o[1]})}
-window.TKSuche=function(q,L){q=norm(q);if(!q)return [];var ws=q.split(" ");var r=run(ws,q,L,false);return r.length?r:run(ws,q,L,true)};
+/* Ranglisten aus der Geräteliste ableiten: Titel, Adresse, Anzahl und das Bild des besten Geräts */
+var CATS=null;
+function cats(L){if(CATS&&CATS.L===L)return CATS;var by={},ord=Object.keys(KW);CATS=[];CATS.L=L;
+  L.forEach(function(x){var c=by[x.c];if(!c){c=by[x.c]={cat:1,n:x.g,c:x.c,u:x.u.replace(/[^\/]+\/$/,""),k:0,i:x.i,t:norm(x.g).split(" "),w:norm(KW[x.c]||"").split(" "),o:ord.indexOf(x.c)};CATS.push(c)}c.k++;if(x.r===1&&x.i)c.i=x.i});return CATS}
+function stem(w){return w.length>4?w.replace(/(en|er|es|e|n|s)$/,""):w}
+/* Wie gut passt jedes Wort zur Rangliste? 3 = genau der Titel, 2 = Wort daraus oder anderes Wort dafür, 1 = Wortanfang oder Tippfehler, 0 = gar nicht */
+function catScore(ws,c,fuzzy){var lo=3,pos=0;for(var i=0;i<ws.length;i++){var w=ws[i],s=stem(w),b=0,p=0;
+    if(c.t.length===ws.length&&c.t.some(function(t){return stem(t)===s}))b=3;
+    else{p=c.w.concat(c.t).map(stem).indexOf(s);if(p>=0)b=2;else if(w.length>=4&&(c.t.concat(c.w).some(function(t){return t.indexOf(w)===0})||fuzzy&&near(w,c.t.concat(c.w))))b=1}
+    if(!b)return null;lo=Math.min(lo,b);pos+=Math.max(p,0)}
+  return {c:c,b:lo,p:pos}}
+function catHits(ws,L,fuzzy){var H=cats(L).map(function(c){return catScore(ws,c,fuzzy)}).filter(Boolean),m=Math.max.apply(null,H.map(function(h){return Math.min(h.b,2)}).concat(0));
+  return H.filter(function(h){return Math.min(h.b,2)===m}).sort(function(a,b){return b.b-a.b||a.p-b.p||a.c.o-b.c.o})}
+function find(q,L){var ws=q.split(" ");var r=run(ws,q,L,false);return r.length?r:run(ws,q,L,true)}
+window.TKSuche=function(q0,L,withCats){q0=norm(q0);if(!q0)return [];var q=strip(q0),ws=q.split(" "),R=find(q,L);
+  if(!withCats||!L.length||!L[0].u)return R;
+  var H=catHits(q0.split(" "),L,false).filter(function(h){return h.b>1});catHits(ws,L,false).forEach(function(h){if(!H.some(function(x){return x.c===h.c}))H.push(h)});
+  if(!H.length&&!R.length)H=catHits(ws,L,true);
+  if(!H.length&&!R.length)ws.some(function(w){H=catHits([w],L,true);return H.length});
+  if(!H.length)return R;
+  /* Nur ein Wortanfang, und es gibt Geräte mit diesem Namen: Geräte zuerst */
+  if(H[0].b<2&&R.length&&ws.every(function(w){return prep(R[0]).nw.some(function(t){return t.indexOf(w)===0})}))return R;
+  /* Geräte dieser Ranglisten in der Reihenfolge der Ranglisten, feste Plätze zuerst */
+  var top=H.slice(0,3).map(function(h){return h.c}),ids=top.map(function(c){return c.c}),dev=R.filter(function(x){return ids.indexOf(x.c)<0});
+  var own=L.filter(function(x){return ids.indexOf(x.c)>=0}).sort(function(a,b){return ids.indexOf(a.c)-ids.indexOf(b.c)||(a.r||1e6)-(b.r||1e6)||b.s-a.s});
+  return top.concat(own,dev)}
 })();

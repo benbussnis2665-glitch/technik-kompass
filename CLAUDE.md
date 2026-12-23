@@ -5,7 +5,9 @@
 - Nach jeder Änderung an `src/original.html`: erst `node tools/scores.js …`, dann `node tools/visuals.js` (rendert nur geänderte Handys neu; `--alle` nur nach Änderungen am 3D-Renderer), dann `python3 tools/build.py`. `assets/gen/` mit committen.
 - Design liegt in `assets/style.css`, `assets/site.js` und den HTML-Vorlagen in `tools/build.py`. Läufe, die nur Daten pflegen, ändern diese Dateien nicht.
 - Farben nur als Variablen in `assets/style.css` (hell in `:root`, dunkel im Block darunter, gleiche Werte wie `DARK` in `tools/app_shell.py`). Nie `#fff` als Fläche schreiben, sonst bricht der Dunkelmodus. Kontrast mindestens 4,5.
-- Ranglisten zeigen feste Wertungen zuerst, vorläufige darunter. Bei CSS- oder JS-Änderung `CSS_V` in `tools/build.py` erhöhen.
+- Farbtabelle von Ben (23.12.2026): Karten weiß mit Rand, Buttons `--btn` mit weißer Schrift, Blau nur für Hauptbutton und Links, Grün für gute Noten, Gold für Platz 1. Links im Fließtext unterstrichen, Schrift mindestens 12 px, Fehlermeldungen in `--err` immer mit Text.
+- Punkte nur aus `_x` (ungerundet) anzeigen, nie aus schon gerundeten Werten, sonst zeigen Seite und Berater verschiedene Zahlen.
+- Ranglisten zeigen anfangs nur feste Wertungen und die Zahl der ausgeblendeten vorläufigen (Website und Berater). Bei CSS- oder JS-Änderung `CSS_V` in `tools/build.py` erhöhen.
 - Vor dem Push prüfen: `python3 tools/build.py` läuft ohne Fehler und meldet mindestens 1.200 Seiten.
 - Gleichstand: Liegt Platz 2 weniger als 1 Punkt hinter Platz 1 (ungerundet), heißt niemand „Testsieger“, sondern alle Betroffenen „Gleichauf an der Spitze“. Das macht der Build. Auch in Texten (News, `uses`, `tiktok.json`) so schreiben.
 - Das Jahr in Titeln setzt der Build selbst, `pages.yml` baut dafür am 1. Januar neu. In eigenen Texten kein Jahr fest eintragen. Seitentitel kürzt `fit_title()` auf möglichst 65 Zeichen.
@@ -36,7 +38,7 @@
 ## Datenlage und Anzeige (Regeln von Ben, 22.12.2026)
 
 - `tools/datenlage.py` berechnet beim Build je Gerät den Anteil aus Messwerten, Testurteilen und Schätzungen. Punkte bleiben unverändert.
-- „Vorläufige Wertung“ ohne festen Platz: über 25 % geschätzt oder eine Kategorie ab 20 % Gewicht komplett geschätzt. Auch in Texten (News, `uses`, `tiktok.json`) solche Geräte nicht „Platz 1“ oder „an der Spitze“ nennen.
+- „Vorläufige Wertung“ ohne festen Platz: über 25 % geschätzt, eine Kategorie ab 20 % Gewicht komplett geschätzt oder 100 % „ohne verlinkten Test“. Einen Test nur verlinken, wenn die Seite genau dieses Modell und mindestens einen Test nennt (testberichte.de: „aus … Tests“, nicht nur Kundenmeinungen). Auch in Texten (News, `uses`, `tiktok.json`) solche Geräte nicht „Platz 1“ oder „an der Spitze“ nennen.
 - Neue Schätzung immer am Unterpunkt mit `e` markieren (Gerätename und Grund), sonst stimmt der Anteil nicht. Kommt ein Messwert oder Test dazu, `e` entfernen.
 - Gerät ohne verlinkten Test (kein `ext` mit URL, `WEAK` zählt nicht): Unterpunkte heißen „ohne verlinkten Test“ statt „Tests“. „Testsieger“ gibt es nur mit verlinktem Test, sonst „Platz 1“. Das macht der Build, eigene Texte genauso schreiben.
 - Gruppen `cases` und `wireless`: alles ist geschätzt, neue Geräte dort in jedem Unterpunkt mit `e` markieren.
@@ -47,8 +49,10 @@
 - Nicht lieferbar (`mp` leer oder `pn` beginnt mit „Nicht mehr regulär im Handel“): Platz bleibt, aber kein „Testsieger“, kein Preis-Leistungs-Sieger und keine Berater-Empfehlung. Seite und /tiktok/ zeigen daneben das beste lieferbare Gerät. Der Text in `pn` muss genau so beginnen.
 - „Preis-Leistung“ rechnet `pl_scores()` in `tools/build.py` wie `plScores()` im Berater. Nur gemeinsam ändern.
 - Berater: Der Update-Wunsch (`fx.upd`) ist eine feste Grenze. Chromebooks haben `fx.os` = `chrome`, nie `win`.
+- Der Berater empfiehlt ein vorläufig bewertetes Gerät nur, wenn im Budget kein passendes mit fester Wertung bleibt, und sagt es dann direkt an der Empfehlung (`WEB` in `tools/app_berater.py`). Antworten liegen nur in sessionStorage, so steht es im Datenschutz.
+- `/app/` lädt am Anfang unter 300 KB: Gerätedaten kommen je Bereich (`tools/app_lazy.py`). Neuer Code im Berater, der Geräte aus anderen Bereichen braucht, muss über `needAll()` laufen. Vergleich mit allen Daten sofort: `/app/?voll`.
 - Suche: `assets/suche.js` gilt für Seite und Berater. Neue Rangliste: dort in `KW` andere Wörter eintragen. Neue Kurznamen in `SYN`.
-- Meldet der Build eine fehlende Stelle aus `tools/app_berater.py` (Berater und Listen in `/app/`), dort den Suchtext anpassen.
+- Meldet der Build eine fehlende Stelle aus `tools/app_berater.py` oder `tools/app_lazy.py` (Berater und Listen in `/app/`), dort den Suchtext anpassen.
 
 ## Sparsam arbeiten (Caveman-Regeln, gelten für jeden Lauf)
 
