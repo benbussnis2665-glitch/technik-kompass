@@ -15,8 +15,8 @@ const out=await p.evaluate(()=>{const T=window.TK;if(!T)return null;const r={},c
    if(k&&k.der)return {...o,k:'a',txt:k.txt};
    if(k&&k.ex){const e=k.lab==="Geschätzt"||/^noch kein Wert/.test(k.ex);return {...o,k:'f',txt:k.ex,...(e?{e:1}:{})}}
    if(k){let F=null;for(const f of s.f)if(FX.one(g,c,i,f)){F=f;break}
-    const S=F.src,raw=FX.src(g,c,i,S),ev=S.ev&&(S.cat?g.cats.find(z=>z.n===S.cat):c).ev.find(e=>e.l===S.ev),q=ev?evSrc(ev):null;
-    return {...o,k:'m',m:raw,u:F.u||(ev&&ev.u)||"",l:k.lbl,txt:k.txt,q:q?q:S.sp?["Datenblatt: "+S.sp,null]:null,...(ev&&ev.n&&!q?{n:ev.n}:{}),...(k.est?{e:1}:{})}}
+    const S=F.src,raw=FX.src(g,c,i,S),ev=S.ev&&(S.cat?g.cats.find(z=>z.n===S.cat):c).ev.find(e=>e.l===S.ev),q=ev?evSrc(ev,g.products[i]):null;
+    return {...o,k:'m',m:raw,u:F.u||(ev&&ev.u)||"",l:k.lbl,txt:k.txt,q:q?q:S.sp?["Datenblatt: "+S.sp,null]:S.fx?["Datenblatt",null]:null,...(ev&&ev.n&&!q?{n:ev.n}:{}),...(k.est?{e:1}:{})}}
    return {...o,k:'t',...(isEst(g,ci,i)?{e:1,txt:c.est.t}:{})}};
   calc[g.id]={w:p0.w,cats:g.cats.map((c,ci)=>{const q=T.NORM[g.id]&&T.NORM[g.id][ci];
     return {n:c.n,best:q?r6(q.best):null,kk:q?r6(q.kk):null,subs:c.subs.map(s=>[s.n,s.w==null?1:s.w])}}),

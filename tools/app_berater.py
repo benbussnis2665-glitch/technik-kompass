@@ -6,10 +6,12 @@ das abbricht, wenn eine Stelle nicht genau einmal vorkommt.
 
 # Datenlage: Anteile Messwert/Test/Schätzung, vorläufig ja/nein, komplett geschätzte Kategorien. Berechnet in tools/datenlage.py
 DATA_JS = r"""const DLX=__DL__,DLWHY=__WHY__;
-const dlx=(g,i)=>(DLX[g.id]||[])[i]||[0,0,0,0,0,[]];
+const dlx=(g,i)=>(DLX[g.id]||[])[i]||[0,0,0,0,0,[],0,1];
+/* Test beim Gerät verlinkt? Nur dann darf es „Testsieger“ heißen */
+const linkedT=(g,i)=>!!dlx(g,i)[7];
 const prov=(g,i)=>!!dlx(g,i)[3];
 const estCat=(g,i,ci)=>dlx(g,i)[5].includes(ci);
-const dlHTML=(g,i)=>{const d=dlx(g,i);return `<span class="dlx">${d[4]?"Schätzanteil nicht genau erfasst":[[d[0],"Messwerte"],[d[1],"Tests"],[d[2],"geschätzt"]].filter(x=>x[0]).map(x=>`<i${x[1]==="geschätzt"?' class="g"':""}>${x[0]} % ${x[1]}</i>`).join(" ")}</span>`};
+const dlHTML=(g,i)=>{const d=dlx(g,i);return `<span class="dlx">${d[4]?"Schätzanteil nicht genau erfasst":[[d[0],"Messwerte & Datenblatt"],[d[1],"Tests"],[d[6],"ohne verlinkten Test"],[d[2],"geschätzt"]].filter(x=>x[0]).map(x=>`<i${x[1]==="geschätzt"?' class="g"':""}>${x[0]} % ${x[1]}</i>`).join(" ")}</span>`};
 const firmL=(g,arr)=>{const f=arr.filter(i=>!prov(g,i));return f.length?f:arr};
 const firmRank=(g,tot,i)=>g.products.filter((_,k)=>!prov(g,k)&&tot[k]>tot[i]).length+1;
 const firmN=g=>g.products.filter((_,k)=>!prov(g,k)).length;
@@ -23,6 +25,10 @@ function avail(g,i){return !prov(g,i)}"""
 
 # Rangliste, Geräteansicht, Vergleich, Startseite
 LISTS = [
+    ('<div class="xp-h">Gemessen${m.lbl', '<div class="xp-h">Messwert oder Herstellerangabe${m.lbl'),
+    ('(k.lab||"Sonderfall"):k.der?"abgeleitet":"Formel"):"Testurteil"}</em>', '(k.lab||"Sonderfall"):k.der?"abgeleitet":"Formel"):linkedT(g,i)?"Testurteil":"ohne verlinkten Test"}</em>'),
+    ('`<span class="xp-mut">Testurteil</span>`;', '`<span class="xp-mut">${linkedT(g,i)?"Testurteil":"Einstufung ohne verlinkten Test"}</span>`;'),
+    ('`Kein Messwert mit fester Formel: Die Punkte stammen aus Testurteilen und Herstellerangaben.`', '(linkedT(g,i)?`Kein Messwert mit fester Formel: Die Punkte stammen aus Testurteilen und Herstellerangaben.`:`Einstufung ohne verlinkten Test: Beim Gerät ist noch kein Test verlinkt, der Punkt ist also nicht belegt.`)'),
     ("const top=order.filter(i=>ok[i]).slice(0,3);", "const top=firmL(g,order.filter(i=>ok[i])).slice(0,3);"),
     ("const lead=order.find(i=>ok[i]);", "const lead=order.find(i=>ok[i]&&!prov(g,i));"),
     ("ok[i]&&i!==lead&&TV[lead]-TV[i]<1)", "ok[i]&&i!==lead&&!prov(g,i)&&TV[lead]-TV[i]<1)"),

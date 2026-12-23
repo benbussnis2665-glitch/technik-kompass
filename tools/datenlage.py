@@ -1,4 +1,4 @@
-"""Datenlage je Gerät: Anteile Messwert / Testurteil / Schätzung, vorläufige Wertung, Abgleich mit Tests, Importpreis.
+"""Datenlage je Gerät: Anteile Messwert / Testurteil / Einstufung ohne verlinkten Test / Schätzung, vorläufige Wertung, Abgleich mit Tests, Importpreis.
 
 Ändert keine Punkte. Eingaben sind src/data.json, src/calc.json und src/scores.json, benutzt wird das Ergebnis
 von build.py (Seiten) und app_shell.py (Berater), damit beide immer dasselbe zeigen.
@@ -65,6 +65,11 @@ def note_marks(gid, dq):
     if "Klang geschätzt" in basis: m.append(("Klang", ALL))
     return m
 
+def has_test(p):
+    """Ist beim Gerät mindestens ein fremder Test verlinkt? Quellen aus WEAK sind keiner. Nur dann heißen Einstufungen „Tests“ und Platz 1 „Testsieger“."""
+    de = p.get("de") or {}
+    return bool(de.get("n") is not None or de.get("sw") or de.get("m") or any(x[2] and domain(x[2]) not in WEAK for x in p.get("ext") or []))
+
 def _round100(vals):
     """Ganze Prozente, die zusammen 100 ergeben."""
     out = [int(v) for v in vals]
@@ -78,6 +83,7 @@ def rate(g, calc, i):
     marks = note_marks(g["id"], dq)
     sw = sum(calc["w"]) or 1
     M = T = S = 0.0
+    linked = has_test(p)
     full, provcat = [], []
     for ci, (cat, r) in enumerate(zip(calc["cats"], items)):
         ws = sum(w for _, w in cat["subs"]) or 1
@@ -93,7 +99,9 @@ def rate(g, calc, i):
             full.append(cat["n"])
             if cw >= CAT_MIN - 1e-6: provcat.append(cat["n"])
     text = "geschätzt" in (dq.get("basis") or "")
-    return {"m": M, "t": T, "s": S, "pct": _round100([M, T, S]), "full": full, "provcat": provcat,
+    U = 0.0 if linked else T  # Einstufung ohne verlinkten Test
+    T -= U
+    return {"m": M, "t": T, "s": S, "u": U, "pct": _round100([M, T, S, U]), "linked": linked, "full": full, "provcat": provcat,
             "unk": bool(text and S < 1e-6),  # Notiz nennt Schätzungen, aber nicht welche
             "prov": S > MAX_EST + 1e-6 or bool(provcat)}
 
@@ -103,20 +111,22 @@ def why_prov(d):
     if d["s"] > MAX_EST: a.append(f'{d["pct"][2]} % der Wertung sind geschätzt')
     return ", ".join(a) + ", Messwerte oder Testurteile dafür fehlen noch."
 
+MESS, OHNE = "Messwerte & Datenblatt", "ohne verlinkten Test"
 def shares_text(d, sep=" · "):
     if d["unk"]: return "Schätzanteil nicht genau erfasst"
-    m, t, s = d["pct"]
-    parts = [f"{m} % Messwerte"] if m else []
+    m, t, s, u = d["pct"]
+    parts = [f"{m} % {MESS}"] if m else []
     if t: parts.append(f"{t} % Tests")
+    if u: parts.append(f"{u} % {OHNE}")
     if s: parts.append(f"{s} % geschätzt")
     elif d["s"] > 0: parts.append("unter 1 % geschätzt")
     return sep.join(parts)
 
 def basis_text(d):
     """Satz für die Geräteseite. „Messwerte“ allein steht nur da, wenn wirklich alles gemessen ist."""
-    if d["unk"]: return "Messwerte und Testurteile, dazu Schätzungen. Welche Unterpunkte geschätzt sind, ist noch nicht genau erfasst"
+    if d["unk"]: return f"Messwerte und {'Testurteile' if d['linked'] else 'Einstufungen ohne verlinkten Test'}, dazu Schätzungen. Welche Unterpunkte geschätzt sind, ist noch nicht genau erfasst"
     m, t, s = d["m"] > 0, d["t"] > 0, d["s"] > 0
-    a = (["Mess- und Datenblattwerte"] if m else []) + (["Testurteile"] if t else []) + (["Schätzungen"] if s else [])
+    a = (["Mess- und Datenblattwerte"] if m else []) + (["Testurteile"] if t else []) + (["Einstufungen ohne verlinkten Test"] if d["u"] > 0 else []) + (["Schätzungen"] if s else [])
     return a[0] if len(a) == 1 else ", ".join(a[:-1]) + " und " + a[-1]
 
 # ---------- Abgleich mit Tests ----------
