@@ -192,9 +192,9 @@ def est(p):
     return f'<small class="est" title="{EST_T}">≈ teils geschätzt</small>' if p["_est"] else ""
 
 def shares(p):
-    """Datenlage neben der Punktzahl: Anteil Messwerte, Testurteile, Schätzungen an der gewichteten Wertung."""
-    t = "Anteil an der gewichteten Wertung. Messwerte: gemessen oder aus dem Datenblatt. Tests: Einstufung nach Testberichten."
-    return f'<span class="dl" title="{t}">' + "".join(f'<i{" class=g" if "eschätzt" in x else ""}>{e(x)}</i>' for x in datenlage.shares_text(p["_dl"], "|").split("|")) + "</span>"
+    """Datenlage neben der Punktzahl: Anteile an der gewichteten Wertung."""
+    t = "Anteil an der gewichteten Wertung. Messwerte & Datenblatt: gemessen oder Angabe des Herstellers. Tests: Einstufung nach verlinkten Testberichten. Ohne verlinkten Test: unsere Einstufung, für die beim Gerät noch kein Test verlinkt ist."
+    return f'<span class="dl" title="{e(t)}">' + "".join(f'<i{" class=g" if "eschätzt" in x else ""}>{e(x)}</i>' for x in datenlage.shares_text(p["_dl"], "|").split("|")) + "</span>"
 
 def sc(p, small=True):
     v = p["_tot"]
@@ -234,7 +234,11 @@ def price_tip(ps, link=False):
     # site.js blendet den Tipp aus, sobald der älteste benutzte Preis die Frist überschreitet
     return f' <span data-tipd="{min(veraltet.price_date(p) for p in used).isoformat()}">{s}</span>'
 
-def top_label(g): return TIE if g["_tie"] else "Testsieger"
+def first_label(p):
+    """„Testsieger“ heißt Platz 1 nur, wenn beim Gerät ein Test verlinkt ist."""
+    return "Testsieger" if p["_dl"]["linked"] else "Platz 1"
+
+def top_label(g): return TIE if g["_tie"] else first_label(g["_top"][0])
 
 def tie_text(g, link=False):
     """Hinweistext für Gleichstand: alle betroffenen Geräte und der Preis-Tipp."""
@@ -287,8 +291,8 @@ def page(path, title, desc, body, crumbs=None, jsonld=None, noindex=False, sect=
 <div><a class="logo" href="/"><i><img src="/assets/icon.svg" width="20" height="20" alt=""></i><span>{e(CFG['site_name'])}</span></a><p>Unabhängige Geräte-Ranglisten mit offener Formel. {HONEST} Stand {e(CFG['updated'])}.</p></div>
 <div><h4>Beliebt</h4><a href="/handys/handys/">Beste Handys</a><a href="/kopfhoerer/in-ear/">Beste In-Ear-Kopfhörer</a><a href="/laptops/laptops/">Beste Laptops</a><a href="/tv/tvs/">Beste Fernseher</a></div>
 <div><h4>Werkzeuge</h4><a href="/app/#test">Persönlicher Berater</a><a href="/vergleich/">Vergleiche</a><a href="/methode/">So wird bewertet</a><a href="/tiktok/">Aus den Videos</a></div>
-<div><h4>Rechtliches</h4><a href="/impressum/">Impressum</a><a href="/datenschutz/">Datenschutz</a><a href="/werbung/">Werbung &amp; Partner-Links</a></div>
-</div><div class="foot-b"><span>Preise sind Richtwerte und können sich ändern. Links mit * sind Partner-Links.</span><span>© {YEAR} {e(CFG['site_name'])}</span></div></footer>
+<div><h4>Rechtliches</h4><a href="/impressum/">Impressum</a><a href="/datenschutz/">Datenschutz</a><a href="/werbung/">Werbung{" &amp; Partner-Links" if TAG else ""}</a></div>
+</div><div class="foot-b"><span>Preise sind Richtwerte und können sich ändern.{" Links mit * sind Partner-Links." if TAG else ""}</span><span>© {YEAR} {e(CFG['site_name'])}</span></div></footer>
 <button class="totop" type="button" aria-label="Nach oben"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
 <script src="/assets/site.js?v={CSS_V}" defer></script><script src="/assets/fx.js?v={CSS_V}" defer></script>
 {CF_BEACON}</body></html>"""
@@ -302,7 +306,8 @@ SITEMAP = []
 # Anteil der Einzelpunkte, die aus einem Messwert oder Datenblattwert berechnet sind
 _all = [s["k"] for g in GROUPS for i in g["_calc"]["items"] for c in i["c"] for s in c["s"]]
 PCT_CALC = round(sum(k in "ma" for k in _all) / len(_all) * 100)
-HONEST = f"Die Wertung besteht aus Messwerten, Testurteilen und markierten Schätzungen. Rund {PCT_CALC} % der Einzelpunkte sind aus Mess- und Datenblattwerten berechnet. Der Rechenweg steht bei jedem Gerät."
+HONEST = f"Die Wertung besteht aus Messwerten, Testurteilen und markierten Schätzungen. Wir machen keine eigenen Labortests. Rund {PCT_CALC} % der Einzelpunkte sind aus Mess- und Datenblattwerten berechnet. Der Rechenweg steht bei jedem Gerät."
+NOLAB = "Der Technik Kompass macht keine eigenen Labortests."
 PROV_RULE = f"Ist mehr als {datenlage.MAX_EST} % einer Wertung geschätzt oder eine Kategorie mit mindestens {datenlage.CAT_MIN} % Gewicht komplett geschätzt, gilt sie als vorläufig und bekommt keinen festen Platz."
 
 def bar(v, mx=10):
@@ -349,8 +354,8 @@ def build_group(g):
     above = [p for p in order if p["_prov"] and firm and p["_x"] > firm[0]["_x"]]
     lead = (f"{len(order)} {t} im Vergleich, bewertet nach fester Formel aus Messwerten, Testurteilen und markierten Schätzungen. "
             + (f"{TIE}: {', '.join(p['_full'] for p in g['_tie'])}. Sie trennt weniger als 1 Punkt." if g["_tie"]
-               else f"Testsieger ist {top[0]['_full']} mit {num(top[0]['_tot'])} von 100 Punkten." if firm
-               else f"Alle Wertungen sind noch vorläufig, deshalb gibt es keinen Testsieger. Die meisten Punkte hat derzeit {top[0]['_full']} ({num(top[0]['_tot'])} von 100).")
+               else f"{first_label(top[0])} ist {top[0]['_full']} mit {num(top[0]['_tot'])} von 100 Punkten." if firm
+               else f"Alle Wertungen sind noch vorläufig, deshalb gibt es keinen festen Platz 1. Die meisten Punkte hat derzeit {top[0]['_full']} ({num(top[0]['_tot'])} von 100).")
             + (f" {len(above)} {'Gerät hat' if len(above) == 1 else 'Geräte haben'} mehr Punkte, aber nur eine vorläufige Wertung." if above else ""))
     cats = g["_cats"]
     pf = g["profiles"][0]
@@ -407,7 +412,7 @@ def build_group(g):
     elif not firm:
         win_box = f'<div class="tiebox"><b>≈ {PROV}</b><span>{e(datenlage.why_prov(w["_dl"]))} Das betrifft hier alle Geräte, darum gibt es keine festen Plätze.</span></div>'
     else:
-        win_box = f"""<div class="winner"><span class="tr" aria-hidden="true">🏆</span><div><b>Testsieger: {e(w['_full'])}</b><span>{num(w['_tot'])} von 100 Punkten{" · ≈ teils geschätzt" if w["_est"] else ""} · {price_line(w)}</span></div>{buy_buttons(w, True)}</div>"""
+        win_box = f"""<div class="winner"><span class="tr" aria-hidden="true">🏆</span><div><b>{first_label(w)}: {e(w['_full'])}</b><span>{num(w['_tot'])} von 100 Punkten{" · ≈ teils geschätzt" if w["_est"] else ""} · {price_line(w)}</span></div>{buy_buttons(w, True)}</div>"""
     body = f"""<div class="wrap"><header class="phead"><div><p class="kicker">{e(s['n'])} · Rangliste {YEAR}</p><h1>{e(h1)}</h1><p class="lead">{e(lead)}</p>
 <div class="facts"><span>{len(order)} Geräte</span><span>{len(cats)} Kategorien</span>{f'<span>{eur(prices[0])} bis {eur(prices[-1])}</span>' if prices else ''}<span>Stand {e(CFG['updated'])}</span></div></div>{group_art(g)}</header></div>
 <nav class="jump" aria-label="Abschnitte"><div class="wrap jump-in">{jump}</div></nav>
@@ -472,7 +477,7 @@ def calc_html(g, p):
                 how = ("Geschätzt: " if s.get("e") else "Formel: ") + e(s["txt"])
             elif s["k"] == "a": val, src, how = "abgeleitet", "andere Unterpunkte", "Rechnung: " + e(s["txt"])
             elif s["k"] == "f": how = ("Geschätzt: " if s.get("e") else "Fester Wert: ") + e(s["txt"])
-            else: how = ("Geschätzt: " + re.sub("^geschätzt ", "", e(s["txt"]))) if s.get("e") else "Testurteil ohne einzelnen Messwert"
+            else: how = ("Geschätzt: " + re.sub("^geschätzt ", "", e(s["txt"]))) if s.get("e") else "Testurteil ohne einzelnen Messwert" if p["_dl"]["linked"] else "Einstufung ohne verlinkten Test"
             rows.append(f'<tr><th scope="row">{e(n)}<small>{how}</small></th><td data-l="Messwert">{val}</td><td data-l="Quelle">{src}</td>'
                         f'<td class="n" data-l="Messpunkte" data-v="{s["v"]}">{ap}{num(s["v"])}</td><td class="n" data-l="Gewicht" data-w="{w / wsum:.6f}">{de(w / wsum * 100)} %</td>'
                         f'<td class="n" data-l="Ergebnis">{num(s["v"] * w / wsum, 2)}</td></tr>')
@@ -489,7 +494,7 @@ def calc_html(g, p):
     total = " + ".join(f'{num(r * w * 10, 2)}' for _, r, w in parts)
     return (f'<div class="calcs">{"".join(out)}</div><div class="card csum" data-tot="{p["_x"]}"><b>Gesamt: {total} = {num(p["_tot"], 2)} von 100 Punkten</b>'
             f'<p>Oben auf der Seite steht der gerundete Wert {round(p["_tot"])}. Gerechnet wird mit ungerundeten Zahlen, deshalb kann beim Nachrechnen die letzte Stelle abweichen.</p>'
-            f'<p>≈ heißt geschätzt. „Testurteil“ heißt: Für diesen Punkt ist kein einzelner Messwert hinterlegt, die Einstufung beruht auf Tests und Datenblatt. Alle Quellen der Liste stehen unter <a href="{g["_url"]}#methode">So wird gewertet</a>.</p></div>')
+            f'<p>≈ heißt geschätzt. „Testurteil“ heißt: Für diesen Punkt ist kein einzelner Messwert hinterlegt, die Einstufung beruht auf Tests und Datenblatt. „Einstufung ohne verlinkten Test“ heißt: Beim Gerät ist noch kein Test verlinkt, der Punkt ist also nicht belegt. Alle Quellen der Liste stehen unter <a href="{g["_url"]}#methode">So wird gewertet</a>.</p></div>')
 
 def de(v):
     """Zahl in deutscher Schreibweise ohne überflüssige Nullen."""
@@ -533,7 +538,7 @@ def build_product(g, p):
     h1 = p["_full"]
     v = p["_tot"]
     lead_box = (f'<div class="tiebox"><b>≈ {TIE}</b>{tie_text(g, True)}</div>' if p in g["_tie"]
-                else '<div class="tiebox win"><b>🏆 Testsieger</b><span>Mindestens 1 Punkt Vorsprung vor Platz 2.</span></div>' if p["_rank"] == 1 and len(g["_firm"]) > 1
+                else f'<div class="tiebox win"><b>🏆 {first_label(p)}</b><span>Mindestens 1 Punkt Vorsprung vor Platz 2.{"" if dl["linked"] else " Ein Test ist hier noch nicht verlinkt."}</span></div>' if p["_rank"] == 1 and len(g["_firm"]) > 1
                 else f'<div class="tiebox"><b>≈ {PROV}</b><span>{e(datenlage.why_prov(dl))} Deshalb gibt es keinen festen Platz.</span></div>' if p["_prov"] else "")
     ng, nl = note_of(v)
     uv, mp = p.get("uvp"), p.get("mp")
@@ -550,20 +555,20 @@ def build_product(g, p):
 <div class="buybox"><div class="pr">{f'<b class="num">{eur(mp)}</b>' if mp else '<b>Nicht im Handel</b>'}{f'<s class="num">UVP {eur(uv)}</s>' if uv and mp and mp < uv else f'<span class="uv">UVP {eur(uv)}</span>' if mp and datenlage.over_uvp(p) else ''}{save}{price_marks(p) if mp else ''}{price_old(p) if mp else ''}</div>
 {f'<p class="src">Varianten: {e(var)}</p>' if var else ''}{big}{buy_buttons(p)}<p class="src">{e(pn)}</p></div></div></section></div>
 <nav class="jump" aria-label="Abschnitte"><div class="wrap jump-in">{jump}</div></nav>
-<section class="sec wrap" id="wertung"><div class="sec-h"><div><h2>Rechenweg der Wertung</h2><p>Tippe eine Kategorie an: Unterpunkte, Messwerte, Quellen und Gewichte.</p></div></div>{calc}
+<section class="sec wrap" id="wertung"><div class="sec-h"><div><h2>Rechenweg der Wertung</h2><p>Tippe eine Kategorie an: Unterpunkte, Messwerte, Quellen und Gewichte. {NOLAB}</p></div></div>{calc}
 <p class="muted small" style="margin:16px 0 0">Grundlage: {e(datenlage.basis_text(dl))}. {e((dq or {}).get("note",""))}</p>
 <div class="two" style="margin-top:20px">{chart}<div class="card"><h3>In der Rangliste</h3><p class="small muted" style="margin:0 0 12px">Teilnoten von 1 bis 10, gewichtet wie in der <a href="{g['_url']}#methode">Formel für {e(t)}</a>.</p><a class="btn ghost sm" href="{g['_url']}">Alle {len(order)} {e(t)} ansehen</a></div></div></section>
-{('<section class="sec wrap" id="tests"><div class="two"><div class="card"><h3>Was Tests sagen</h3><ul class="tests">' + ''.join(tests) + '</ul></div>' + (('<div class="card"><h3>Videos</h3><ul class="vids">' + vids + '</ul></div>') if vids else '') + '</div></section>') if tests else ''}
+{('<section class="sec wrap" id="tests"><div class="two"><div class="card"><h3>Was fremde Tests sagen</h3><ul class="tests">' + ''.join(tests) + '</ul></div>' + (('<div class="card"><h3>Videos</h3><ul class="vids">' + vids + '</ul></div>') if vids else '') + '</div></section>') if tests else ''}
 {('<section class="sec wrap" id="daten"><div class="sec-h"><h2>Technische Daten</h2></div><div class="spec" data-fold="10" data-more="Alle technischen Daten anzeigen">' + spec + '</div></section>') if spec else ''}
 <section class="sec wrap" id="alternativen"><div class="sec-h"><div><h2>Direkt daneben in der Rangliste</h2><p>Ähnlich gute Geräte zum Vergleichen.</p></div><a class="more" href="{g['_url']}">Ganze Rangliste</a></div>
 <div class="grid">{''.join(product_card(g, x) for x in neigh)}</div>{('<h3 style="margin:28px 0 12px">Direkte Vergleiche</h3><div class="chips">' + vs + '</div>') if vs else ''}</section>
 <div class="wrap">{DISCLOSURE}</div>"""
     after = (f'<div class="sticky-buy"><div><b>{e(h1)}</b><span>{round(v)} Punkte{" (vorläufig)" if p["_prov"] else " (≈)" if p["_est"] else ""} · {eur(mp) if mp else "nicht im Handel"}</span></div>'
              f'<a class="btn sm{" amz" if amazon_url(p) else ""}" href="{e(amazon_url(p) or idealo_url(p))}" rel="{"sponsored " if amazon_url(p) else ""}nofollow noopener" target="_blank">{"Bei Amazon*" if amazon_url(p) else "Preise"}</a></div>')
-    desc = (f"{h1} im Test-Vergleich: {round(v)} von 100 Punkten, {rank_text(g, p) if p["_prov"] else rank_text(g, p) + f" von {len(g['_firm'])}"} ({t}). "
-            + (f"Preis ca. {eur(mp)}. " if mp else "") + "Stärken, Daten und Testnoten.")[:158]
+    desc = (f"{h1} im Vergleich: {round(v)} von 100 Punkten, {rank_text(g, p) if p["_prov"] else rank_text(g, p) + f" von {len(g['_firm'])}"} ({t}). "
+            + (f"Preis ca. {eur(mp)}. " if mp else "") + ("Daten, Rechenweg und verlinkte Tests." if dl["linked"] else "Daten und Rechenweg der Wertung."))[:158]
     vv = vis(g, p)
-    page(p["_url"], f"{h1}: Test, Wertung & Preis | {CFG['site_name']}", desc, body,
+    page(p["_url"], f"{h1}: Wertung, Daten & Preis | {CFG['site_name']}", desc, body,
          crumbs=[("Start", "/"), (s["n"], f"/{s['id']}/"), (t, g["_url"]), (h1, p["_url"])], sect=s["id"], after=after,
          img=("/assets/" + vv["img"]) if vv and vv["kind"] == "3d" else None)
 
@@ -689,14 +694,14 @@ def build_home():
     nh = news_calendar()
     body = f"""<section class="hero-home"><div class="wrap hh"><div><p class="kicker">Unabhängige Ranglisten {YEAR}</p>
 <h1>Finde das Gerät, das <em>wirklich</em> zu dir passt.</h1>
-<p class="lead">{total} Handys, Kopfhörer, Laptops, Fernseher und mehr, bewertet nach einer festen Formel. Die Wertung besteht aus Messwerten, Testurteilen und markierten Schätzungen. Provisionen spielen keine Rolle.</p>
+<p class="lead">{total} Handys, Kopfhörer, Laptops, Fernseher und mehr, bewertet nach einer festen Formel. Die Wertung besteht aus Messwerten, Testurteilen und markierten Schätzungen. {"Provisionen spielen keine Rolle." if TAG else "Es gibt keine Werbung und keine Provisionen."}</p>
 <div class="actions"><a class="btn" href="/app/#test">Persönliche Empfehlung holen</a><a class="btn ghost" href="#kategorien">Ranglisten ansehen</a></div>
 <ul class="trust"><li>Offener Rechenweg</li><li>Preise mit Quelle und Datum</li><li>Ohne Werbebanner</li></ul></div>
-<a class="spot" href="{hp['_url']}"><span class="lbl">{TIE + ": Handys" if hg["_tie"] else "Testsieger: Handys"}</span>{spinner(hg, hp, loop=True)}<span class="spin-hint">{DRAG} Ziehen zum Drehen</span><b>{e(hp['_full'])}</b><span class="meta">{sc(hp)} Note {ng} · {price_line(hp)}</span>{f'<span class="tietx">{tie_text(hg)}</span>' if hg["_tie"] else ""}</a></div></section>
+<a class="spot" href="{hp['_url']}"><span class="lbl">{top_label(hg)}: Handys</span>{spinner(hg, hp, loop=True)}<span class="spin-hint">{DRAG} Ziehen zum Drehen</span><b>{e(hp['_full'])}</b><span class="meta">{sc(hp)} Note {ng} · {price_line(hp)}</span>{f'<span class="tietx">{tie_text(hg)}</span>' if hg["_tie"] else ""}</a></div></section>
 <section class="sec wrap" id="kategorien"><div class="sec-h"><div><h2>Alle Kategorien</h2><p>Wähle aus, was du suchst. Jede Kategorie hat eigene Ranglisten.</p></div></div><div class="tiles">{tiles}</div></section>
 <section class="sec wrap"><div class="sec-h"><div><h2>An der Spitze</h2><p>Platz 1 in den beliebtesten Ranglisten. Liegt Platz 2 weniger als 1 Punkt dahinter, gilt das als Gleichstand. Geräte mit vorläufiger Wertung stehen hier nicht.</p></div><a class="more" href="/vergleich/">Alle Vergleiche</a></div><div class="grid">{''.join(picks)}</div></section>
 <section class="sec wrap"><div class="sec-h"><div><h2>So funktioniert der Kompass</h2></div></div><div class="steps">
-<div class="step"><i>1</i><h3>Feste Formel</h3><p>Jede Rangliste hat feste Kategorien und Gewichte. Gibt es eine Formel, wird jeder Messwert gleich in Punkte umgerechnet.</p></div>
+<div class="step"><i>1</i><h3>Feste Formel</h3><p>Jede Rangliste hat feste Kategorien und Gewichte. Gibt es eine Formel, wird jeder Messwert gleich in Punkte umgerechnet. Eigene Labortests machen wir nicht.</p></div>
 <div class="step"><i>2</i><h3>Offene Datenlage</h3><p>Neben jeder Punktzahl steht, wie viel aus Messwerten, Testurteilen und Schätzungen kommt. Ist zu viel geschätzt, heißt die Wertung „vorläufig“ und bekommt keinen festen Platz.</p></div>
 <div class="step"><i>3</i><h3>Deine Wahl</h3><p>Im Berater stellst du ein, was dir wichtig ist, und bekommst deine eigene Rangliste.</p></div></div></section>
 {('<section class="sec wrap" id="news"><div class="sec-h"><div><h2>News-Kalender</h2><p>Was gerade vorgestellt wurde und was bald kommt. Tippe auf einen Tag für die Details.</p></div><a class="more" href="/app/#news">Alle News</a></div>' + nh + '</section>') if nh else ''}
@@ -744,6 +749,31 @@ def build_search():
     json.dump(out, open(os.path.join(DIST, "assets/search.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 
 # ---------- Rechtliches und Methode ----------
+# Texte aus DATA.learn, die Bedienelemente beschreiben, die es nur im Berater gibt
+METHODE_TXT = {
+    "Testurteil und ≈": "Gibt es keinen Messwert, zählt ein Testurteil. Ist beim Gerät kein Test verlinkt, steht dort „Einstufung ohne verlinkten Test“. Ein „≈“ heißt: geschätzt.",
+    "P/L-Punkte": "Wertung minus Abzug für den Preis. Wie stark der Preis zählt, stellst du im Berater unter „Preis-Leistung“ ein.",
+}
+
+def example_calc():
+    """Beispielrechnung mit echten Zahlen: bestplatziertes Handy mit fester Wertung, immer auf dem Stand des Builds."""
+    g = GBYID["handys"]; p = g["_top"][0]; C = g["_calc"]; sw = sum(C["w"]) or 1
+    ci = max(range(len(C["w"])), key=lambda i: (any(s["k"] == "m" and not s.get("e") for s in p["_calc"][i]["s"]), C["w"][i]))
+    cat, r = C["cats"][ci], p["_calc"][ci]
+    (sn, _), s = next(((x, y) for x, y in zip(cat["subs"], r["s"]) if y["k"] == "m" and not y.get("e")), (cat["subs"][0], r["s"][0]))
+    ws = sum(w for _, w in cat["subs"]) or 1
+    parts = " + ".join(f'{num(x["v"])} × {de(w / ws * 100)} %' for (_, w), x in zip(cat["subs"], r["s"]) if w)
+    rows = "".join(f'<tr><th scope="row">{e(c["n"])}</th><td class="n">{num(x["r"], 2)}</td><td class="n">{de(w / sw * 100)} %</td><td class="n">{num(x["r"] * w / sw * 10, 2)}</td></tr>' for c, x, w in zip(C["cats"], p["_calc"], C["w"]))
+    step1 = f'<b>{e(sn)}</b>: {e(s["txt"])} Messpunkte.' if s["k"] == "m" else f'<b>{e(sn)}</b>: {num(s["v"])} Messpunkte.'
+    market = (f' Das beste Gerät der Klasse kommt auf {num(cat["best"], 2)}. Der Abstand zählt mal {num(cat["kk"], 2)}: 10 − ({num(cat["best"], 2)} − {num(r["raw"], 2)}) × {num(cat["kk"], 2)} = <b>{num(r["r"], 2)}</b>.'
+              if cat["best"] is not None and 10 - (cat["best"] - r["raw"]) * cat["kk"] >= 4 else f' Nach dem Marktvergleich sind das <b>{num(r["r"], 2)}</b> von 10.')
+    return (f'<section class="sec wrap"><h2>Beispiel: {e(p["_full"])}</h2><ol class="notes ex"><li>{step1}</li>'
+            f'<li><b>{e(cat["n"])}</b>, alle Unterpunkte mit Gewicht: {parts} = {num(r["raw"], 2)}.{market}</li>'
+            f'<li>Alle Kategorien zusammen ergeben die Wertung:</li></ol>'
+            f'<div class="tbox"><table class="cmp"><thead><tr><th>Kategorie</th><th class="n">Punkte</th><th class="n">Gewicht</th><th class="n">Anteil</th></tr></thead><tbody>{rows}'
+            f'<tr><th scope="row">Wertung</th><td></td><td></td><td class="n"><b>{num(p["_tot"], 2)}</b></td></tr></tbody></table></div>'
+            f'<p class="small muted">Gerechnet wird ungerundet, deshalb kann die letzte Stelle abweichen. <a href="{p["_url"]}#wertung">Ganzer Rechenweg</a></p></section>')
+
 def build_legal():
     im = CFG["impressum"]
     page("/impressum/", f"Impressum | {CFG['site_name']}", "Impressum des Technik Kompass.", f"""<div class="wrap prose"><h1>Impressum</h1>
@@ -753,26 +783,33 @@ def build_legal():
 <h2>Verbraucherstreitbeilegung</h2><p>Ich bin nicht bereit und nicht verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen.</p>
 <h2>Haftung für Links</h2><p>Diese Seite enthält Links zu externen Websites. Auf deren Inhalte habe ich keinen Einfluss, dafür ist der jeweilige Anbieter verantwortlich. Werden mir Rechtsverstöße bekannt, entferne ich solche Links umgehend.</p></div>""",
          crumbs=[("Start", "/"), ("Impressum", "/impressum/")])
+    # Aussagen zu Partner-Links nur, wenn es welche gibt (amazon_tag in config.json)
+    partner = """<h2>4. Partner-Links</h2><p>Links mit * führen zu Partnerprogrammen wie dem Amazon-Partnerprogramm oder Awin. Erst wenn du einen solchen Link anklickst, setzt der Shop auf seiner eigenen Seite Cookies, um den Kauf zuzuordnen. Dafür ist der jeweilige Shop verantwortlich, Details stehen in dessen Datenschutzerklärung. Auf dieser Seite selbst werden dafür keine Daten erhoben.</p>""" if TAG else ""
+    n0 = 5 if TAG else 4
     page("/datenschutz/", f"Datenschutz | {CFG['site_name']}", "Datenschutzerklärung des Technik Kompass.", f"""<div class="wrap prose"><h1>Datenschutzerklärung</h1>
 <p>Kurz gesagt: Diese Seite setzt keine Cookies, nutzt kein Google Analytics und keine Werbe-Tracker. Es gibt keine Anmeldung und kein Kontaktformular.</p>
 <h2>1. Verantwortlicher</h2><p>{e(im['name'])}, {e(im['street'])}, {e(im['city'])}, E-Mail: {e(im['email'])}</p>
 <h2>2. Hosting</h2><p>Die Seite wird bei GitHub Pages (GitHub Inc., USA) gehostet. Beim Aufruf verarbeitet der Anbieter technisch notwendige Daten wie IP-Adresse, Datum und Uhrzeit, aufgerufene Seite und Browser-Typ, um die Seite auszuliefern und vor Angriffen zu schützen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an einer sicheren, funktionierenden Website). Der Anbieter ist unter dem EU-US Data Privacy Framework zertifiziert.</p>
 <h2>3. Besucherstatistik</h2><p>{'Ich nutze Cloudflare Web Analytics (Cloudflare Inc., USA). Beim Seitenaufruf lädt dein Browser ein kleines Skript von Cloudflare, das zählt, welche Seite wie oft aufgerufen wird und wie schnell sie lädt. Das Tool setzt keine Cookies, nutzt keinen Local Storage und erstellt keine Profile; dabei wird technisch deine IP-Adresse an Cloudflare übertragen, aber laut Cloudflare nicht für die Statistik gespeichert. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse, die Seite zu verbessern). Cloudflare ist unter dem EU-US Data Privacy Framework zertifiziert.' if CF_TOKEN else 'Diese Seite nutzt derzeit keine Besucherstatistik.'}</p>
-<h2>4. Partner-Links</h2><p>Links mit * führen zu Partnerprogrammen wie dem Amazon-Partnerprogramm oder Awin. Erst wenn du einen solchen Link anklickst, setzt der Shop auf seiner eigenen Seite Cookies, um den Kauf zuzuordnen. Dafür ist der jeweilige Shop verantwortlich, Details stehen in dessen Datenschutzerklärung. Auf dieser Seite selbst werden dafür keine Daten erhoben.</p>
-<h2>5. Lokaler Speicher im Berater</h2><p>Der interaktive Berater unter /app/ speichert Einstellungen wie deine Merkliste nur in deinem eigenen Browser (Local Storage). Diese Daten verlassen dein Gerät nicht und lassen sich jederzeit über die Browser-Einstellungen löschen.</p>
-<h2>6. Deine Rechte</h2><p>Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch (Art. 15 bis 21 DSGVO). Schreib dazu einfach an die oben genannte E-Mail-Adresse. Außerdem kannst du dich bei einer Datenschutz-Aufsichtsbehörde beschweren.</p>
+{partner}
+<h2>{n0}. Lokaler Speicher im Berater</h2><p>Der interaktive Berater unter /app/ speichert Einstellungen wie deine Merkliste nur in deinem eigenen Browser (Local Storage). Diese Daten verlassen dein Gerät nicht und lassen sich jederzeit über die Browser-Einstellungen löschen.</p>
+<h2>{n0 + 1}. Deine Rechte</h2><p>Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch (Art. 15 bis 21 DSGVO). Schreib dazu einfach an die oben genannte E-Mail-Adresse. Außerdem kannst du dich bei einer Datenschutz-Aufsichtsbehörde beschweren.</p>
 <p class="muted small">Stand: {e(CFG['updated'])}</p></div>""", crumbs=[("Start", "/"), ("Datenschutz", "/datenschutz/")])
-    page("/werbung/", f"Werbung & Partner-Links | {CFG['site_name']}", "Wie sich der Technik Kompass finanziert.", f"""<div class="wrap prose"><h1>Werbung &amp; Partner-Links</h1>
-<p>Der Technik Kompass ist kostenlos und ohne Werbebanner. Finanziert wird er über Partner-Links. Sie sind mit einem Sternchen (*) markiert.</p>
+    wt = "Werbung & Partner-Links" if TAG else "Werbung"
+    wx = """<p>Der Technik Kompass ist kostenlos und ohne Werbebanner. Finanziert wird er über Partner-Links. Sie sind mit einem Sternchen (*) markiert.</p>
 <p>Kaufst du nach einem Klick auf so einen Link etwas, bekommt der Technik Kompass vom Shop eine kleine Provision. Für dich ändert sich am Preis nichts.</p>
-<p><b>Die Wertung hängt nie davon ab.</b> Alle Punkte kommen aus derselben festen Formel, egal ob es für ein Gerät einen Partner-Link gibt oder nicht. Den Rechenweg siehst du bei jedem Gerät.</p>
+<p><b>Die Wertung hängt nie davon ab.</b> Alle Punkte kommen aus derselben festen Formel, egal ob es für ein Gerät einen Partner-Link gibt oder nicht. Den Rechenweg siehst du bei jedem Gerät.</p>""" if TAG else """<p>Der Technik Kompass ist kostenlos. Derzeit gibt es hier keine Werbung, keine Partner-Links und keine Provisionen.</p>
+<p>Sollte sich das ändern, steht es auf dieser Seite, und jeder Partner-Link bekommt ein Sternchen (*).</p>
+<p><b>Die Wertung hängt nie davon ab.</b> Alle Punkte kommen aus derselben festen Formel. Den Rechenweg siehst du bei jedem Gerät.</p>"""
+    page("/werbung/", f"{wt} | {CFG['site_name']}", "Ob und wie der Technik Kompass Geld verdient.", f"""<div class="wrap prose"><h1>{e(wt)}</h1>
+{wx}
 {'<p>Als Amazon-Partner verdiene ich an qualifizierten Verkäufen.</p>' if TAG else ''}
 <p>Die Links „Preise vergleichen“ führen zu idealo und sind keine Partner-Links.</p></div>""", crumbs=[("Start", "/"), ("Werbung", "/werbung/")])
     learn = "".join(f'<section class="sec wrap"><h2>{e(l["t"])}</h2><p class="lead">{e(l.get("x",""))}</p><ul class="notes">'
-                    + "".join(f'<li><b>{e(i["t"])}</b>: {e(i.get("x",""))}</li>' for i in l.get("it", [])) + "</ul></section>"
+                    + "".join(f'<li><b>{e(i["t"])}</b>: {e(METHODE_TXT.get(i["t"], i.get("x","")))}</li>' for i in l.get("it", [])) + "</ul></section>"
                     for l in DATA.get("learn", [])[:4])
     page("/methode/", f"So wird bewertet | {CFG['site_name']}", "Wie der Technik Kompass aus Messwerten, Testurteilen und markierten Schätzungen Punkte macht: feste Formel, offener Rechenweg.",
-         f'<div class="wrap"><header class="phead" style="grid-template-columns:1fr"><div><p class="kicker">Methode</p><h1>So wird bewertet</h1><p class="lead">Jede Rangliste hat feste Kategorien mit festen Gewichten. Messwerte werden immer nach derselben Formel in Punkte umgerechnet. Fehlt ein Messwert, zählt ein Testurteil; Schätzungen sind mit ≈ markiert. {HONEST} {PROV_RULE} Liegen Geräte weniger als 1 Punkt hinter Platz 1, gelten sie als gleichauf und keines heißt allein Testsieger.</p></div></header></div>{learn}',
+         f'<div class="wrap"><header class="phead" style="grid-template-columns:1fr"><div><p class="kicker">Methode</p><h1>So wird bewertet</h1><p class="lead">Jede Rangliste hat feste Kategorien mit festen Gewichten. Messwerte werden immer nach derselben Formel in Punkte umgerechnet. Fehlt ein Messwert, zählt ein Testurteil; Schätzungen sind mit ≈ markiert. {HONEST} {PROV_RULE} Liegen Geräte weniger als 1 Punkt hinter Platz 1, gelten sie als gleichauf und keines steht allein auf Platz 1. „Testsieger“ schreiben wir nur, wenn beim Gerät ein Test verlinkt ist, sonst heißt es „Platz 1“.</p></div></header></div>{example_calc()}{learn}',
          crumbs=[("Start", "/"), ("Methode", "/methode/")])
     page("/404.html", f"Seite nicht gefunden | {CFG['site_name']}", "Diese Seite gibt es nicht.",
          '<div class="wrap"><header class="phead" style="grid-template-columns:1fr"><div><p class="kicker">Fehler 404</p><h1>Seite nicht gefunden</h1><p class="lead">Vielleicht wurde das Gerät umbenannt. Nutze oben die Suche oder geh hier weiter:</p><div class="actions" style="margin-top:20px"><a class="btn" href="/">Zur Startseite</a><a class="btn ghost" href="/vergleich/">Vergleiche</a></div></div></header></div>', noindex=True)

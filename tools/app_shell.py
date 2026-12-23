@@ -75,7 +75,7 @@ DARK = ('--bg:#0a0f1a;--card:#131b2b;--card-2:#1d2740;--surf:#1d2740;--sheet:#13
 # Gleichstand: unter 1 Punkt Abstand gibt es keinen alleinigen Testsieger
 SEAL_OLD = 'put(w,g.cats.some((c,ci)=>isEst(g,ci,w))?"Testsieger (vorläufig)":R.tot[w]-second<1?"Testsieger (knapp)":"Testsieger")}'
 SEAL_NEW = ('if(R.tot[w]-second<1)av.filter(i=>R.tot[w]-R.tot[i]<1).forEach(i=>put(i,"' + TIE + '"));'
-            'else if(w>=0)put(w,"Testsieger")}')
+            'else if(w>=0)put(w,linkedT(g,w)?"Testsieger":"Platz 1")}')
 
 TIEBOX_OLD = ('te.innerHTML=tieSet.size?`<b>≈ Praktisch gleichauf:</b> Die ersten ${tieSet.size+1} trennt weniger als 1 Punkt (Messunsicherheit). '
               'Entscheide nach deinem Schwerpunkt.`:""')
@@ -113,7 +113,7 @@ def apply(app, DATA, css_v, honest, imports):
     sub('.slice(0,4):[]);\n  {const te=$("#tie")', ':[]);\n  {const te=$("#tie")')
     sub(TIEBOX_OLD, TIEBOX_NEW)
     sub('const lab=k==="all"?(gid==="handys"?"Bestes Handy":"Testsieger"):pf.n;',
-        f'const lab=k==="all"?(ord.length>1&&key[ord[0]]-key[ord[1]]<1?"{TIE}":gid==="handys"?"Bestes Handy":"Testsieger"):pf.n;')
+        f'const lab=k==="all"?(ord.length>1&&key[ord[0]]-key[ord[1]]<1?"{TIE}":linkedT(g,ord[0])?"Testsieger":"Platz 1"):pf.n;')
     sub('/^Testsieger/i.test(t)||/^Gesamt$/i', f'/^(Testsieger|{TIE})/i.test(t)||/^Gesamt$/i')
     sub('title:/^Testsieger/i.test(t)?"Testsieger":"Gesamtwertung",seal:/^Testsieger/i.test(t)', f'title:/^Testsieger/i.test(t)?"Testsieger":/^{TIE}/i.test(t)?"{TIE}":"Gesamtwertung",seal:/^(Testsieger|{TIE})/i.test(t)')
     sub('`„Testsieger“ heißt: Platz 1 in der normalen Gesamtwertung aller ${n} ${esc(g.title)}. `',
@@ -143,7 +143,7 @@ def apply(app, DATA, css_v, honest, imports):
     sub(BUY_OLD, BUY_NEW)
 
     # Datenlage und Preise: Anteile in Gerätereihenfolge, Import-Geräte mit geschätztem Endpreis
-    dl = {g["id"]: [[*p["_dl"]["pct"], int(p["_dl"]["prov"]), int(p["_dl"]["unk"]), [g["_cats"].index(c) for c in p["_dl"]["full"]]] for p in g["products"]] for g in DATA["groups"]}
+    dl = {g["id"]: [[*p["_dl"]["pct"][:3], int(p["_dl"]["prov"]), int(p["_dl"]["unk"]), [g["_cats"].index(c) for c in p["_dl"]["full"]], p["_dl"]["pct"][3], int(p["_dl"]["linked"])] for p in g["products"]] for g in DATA["groups"]}
     why = {g["id"] + "|" + p["n"]: datenlage.why_prov(p["_dl"]) for g in DATA["groups"] for p in g["products"] if p["_prov"]}
     sub('function avail(){return true}', DATA_JS.replace("__DL__", js(dl)).replace("__WHY__", js(why)))
     sub("DATA.groups.forEach(g=>g.products.forEach(p=>{const e=X[g.id+", f"const M={js(imports)};DATA.groups.forEach(g=>g.products.forEach(p=>{{const m=M[g.id+\"|\"+p.n];if(m)Object.assign(p,m)}}));\nDATA.groups.forEach(g=>g.products.forEach(p=>{{const e=X[g.id+")
@@ -152,5 +152,9 @@ def apply(app, DATA, css_v, honest, imports):
     for old, new in ADVISOR: sub(old, new)
 
     # Texte
+    sub('Diese Seite setzt selbst keine Cookies, nutzt kein Tracking und keine Analyse-Dienste und lädt keine Schriften oder Skripte von Drittanbietern.',
+        'Diese Seite setzt keine Cookies. Welche Besucherstatistik läuft, steht in der <a href="/datenschutz/">Datenschutzerklärung</a>.')
+    sub('Es gibt keine Werbung, keine bezahlten Platzierungen und keine Provisionen.', 'Wie es mit Werbung und Partner-Links aussieht, steht unter <a href="/werbung/">Werbung</a>. Die Wertung hängt nie davon ab.')
+    sub('Ausnahmen, nur wenn du sie selbst nutzt: Einträge in Wunschliste, Erfahrungen und Abstimmungen landen im gemeinsamen Speicher der Seite und sind für andere Besucher mit deinem claude.ai-Anzeigenamen sichtbar; Preisalarme werden zusätzlich privat für dein Konto gespeichert; Fragen an die KI-Beratung gehen an Claude. Die Seite läuft auf claude.ai; dafür gelten die Datenschutzhinweise von Anthropic. ', '')
     sub("Jeder Rechenweg ist offen. Stell", honest + " Stell")
     return app.replace("Technik-Kompass", "Technik Kompass")

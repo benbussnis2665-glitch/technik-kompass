@@ -32,6 +32,10 @@
 - `tools/datenlage.py` berechnet beim Build je Gerät den Anteil aus Messwerten, Testurteilen und Schätzungen. Punkte bleiben unverändert.
 - „Vorläufige Wertung“ ohne festen Platz: über 25 % geschätzt oder eine Kategorie ab 20 % Gewicht komplett geschätzt. Auch in Texten (News, `uses`, `tiktok.json`) solche Geräte nicht „Platz 1“ oder „an der Spitze“ nennen.
 - Neue Schätzung immer am Unterpunkt mit `e` markieren (Gerätename und Grund), sonst stimmt der Anteil nicht. Kommt ein Messwert oder Test dazu, `e` entfernen.
+- Gerät ohne verlinkten Test (kein `ext` mit URL, `WEAK` zählt nicht): Unterpunkte heißen „ohne verlinkten Test“ statt „Tests“. „Testsieger“ gibt es nur mit verlinktem Test, sonst „Platz 1“. Das macht der Build, eigene Texte genauso schreiben.
+- Gruppen `cases` und `wireless`: alles ist geschätzt, neue Geräte dort in jedem Unterpunkt mit `e` markieren.
+- Messwert nur für das Gerät eintragen, an dem er gemessen wurde. Vom Schwestermodell oder Chip übernommen: `e` mit Grund. Herstellerangaben (z. B. nits) nie als Messung ausgeben, `GOF`/`evSrc` in `src/original.html` nennt die Quelle je Gerät.
+- Wir haben keine eigenen Labortests: nirgends „von uns getestet“ oder „aus echten Tests“ schreiben. Partner-Texte erscheinen nur, wenn `amazon_tag` gesetzt ist.
 - Weicht eine Wertung mehr als 15 Punkte vom Schnitt der verlinkten Tests ab, zeigt die Geräteseite einen Hinweis. Schwache Testquellen stehen mit Grund in `WEAK` (`tools/datenlage.py`), sie zählen dabei nicht mit.
 - Import-Geräte zeigen überall China-Preis × 1,25 als „Import, geschätzt“. „Über UVP“, der Speicher-Hinweis und das Alter für den Preis-Tipp entstehen ebenfalls beim Build.
 - Meldet der Build eine fehlende Stelle aus `tools/app_berater.py` (Berater und Listen in `/app/`), dort den Suchtext anpassen.
