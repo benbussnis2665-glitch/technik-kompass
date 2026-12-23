@@ -70,18 +70,15 @@ if(!RED)$$(".stage").forEach(function(st){var im=$(":scope>img",st);if(!im)retur
 
 /* ---------- Suche ---------- */
 var IDX=null,idxP=null;
-function loadIdx(){if(IDX)return Promise.resolve(IDX);if(!idxP)idxP=fetch("/assets/search.json").then(function(r){return r.json()}).then(function(d){IDX=d.map(function(x){x.k=norm(x.n+" "+x.g+" "+(x.b||""));return x});return IDX});return idxP}
-function norm(s){return String(s).toLowerCase().replace(/ä/g,"a").replace(/ö/g,"o").replace(/ü/g,"u").replace(/ß/g,"ss").replace(/[^a-z0-9]+/g," ").trim()}
+function loadIdx(){if(IDX)return Promise.resolve(IDX);if(!idxP)idxP=fetch("/assets/search.json").then(function(r){return r.json()}).then(function(d){IDX=d;return IDX});return idxP}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function tier(v){return v>=85?1:v>=70?2:v>=55?3:4}
 $$(".srch").forEach(function(box){
   var inp=$("input",box),res=$(".srch-res",box),sel=-1,items=[];
   function close(){box.classList.remove("open");sel=-1}
-  function render(q){var n=norm(q);if(!n){close();return}
-    var ws=n.split(" ");items=IDX.filter(function(x){return ws.every(function(w){return x.k.indexOf(w)>=0})});
-    items.sort(function(a,b){var sa=norm(a.n).indexOf(n)===0?1:0,sb=norm(b.n).indexOf(n)===0?1:0;return sb-sa||b.s-a.s});
-    items=items.slice(0,8);sel=-1;
-    res.innerHTML=items.length?items.map(function(x,i){return '<a class="sr-i" role="option" id="sr'+i+'" href="'+x.u+'"><span class="th">'+(x.i?'<img src="'+x.i+'" alt="" loading="lazy">':'')+'</span><span><b>'+esc(x.n)+'</b><small>'+esc(x.g)+(x.r?' · Platz '+x.r:' · vorläufig')+'</small></span><span class="sc sm t'+tier(x.s)+'">'+Math.round(x.s)+(x.v||x.e?'<small title="'+(x.v?'vorläufige Wertung':'teils geschätzt')+'">≈</small>':'')+'</span></a>'}).join("")
+  function render(q){if(!q.trim()){close();return}
+    items=window.TKSuche(q,IDX).slice(0,8);sel=-1;
+    res.innerHTML=items.length?items.map(function(x,i){return '<a class="sr-i" role="option" id="sr'+i+'" href="'+x.u+'"><span class="th">'+(x.i?'<img src="'+x.i+'" alt="" loading="lazy">':'')+'</span><span><b>'+esc(x.n)+'</b><small>'+esc(x.g)+(x.r?' · Platz '+x.r:' · vorläufig')+(x.x?' · nicht lieferbar':'')+'</small></span><span class="sc sm t'+tier(x.s)+'">'+Math.round(x.s)+(x.v||x.e?'<small title="'+(x.v?'vorläufige Wertung':'teils geschätzt')+'">≈</small>':'')+'</span></a>'}).join("")
       :'<div class="sr-none">Nichts gefunden. Versuch es mit einer Marke, zum Beispiel „Samsung“ oder „Sony“.</div>';
     box.classList.add("open")}
   inp.addEventListener("focus",function(){loadIdx()});

@@ -16,7 +16,9 @@ const firmL=(g,arr)=>{const f=arr.filter(i=>!prov(g,i));return f.length?f:arr};
 const firmRank=(g,tot,i)=>g.products.filter((_,k)=>!prov(g,k)&&tot[k]>tot[i]).length+1;
 const firmN=g=>g.products.filter((_,k)=>!prov(g,k)).length;
 const oldP=p=>{const d=priceDate(p);return !d||(Date.now()-new Date(d))/DAYMS>31};
-const priceX=(p)=>`${p.fx&&p.fx.eu===0?'<span class="impx">Import, geschätzt</span>':p.uvp&&p.mp>p.uvp*1.01?`<span class="ovx">${Math.round((p.mp/p.uvp-1)*100)} % über UVP</span>`:""}${p.mp!=null&&oldP(p)&&priceDate(p)?`<span class="oldx">Preis vom ${dmy(priceDate(p))}, veraltet</span>`:""}`;
+/* Nicht lieferbar: behält den Platz, wird aber nicht empfohlen */
+const goneP=p=>p.mp==null||/^Nicht mehr regulär im Handel/.test(p.pn||"");
+const priceX=(p)=>goneP(p)?`<span class="ovx">Nicht lieferbar</span>`:`${p.fx&&p.fx.eu===0?'<span class="impx">Import, geschätzt</span>':p.uvp&&p.mp>p.uvp*1.01?`<span class="ovx">${Math.round((p.mp/p.uvp-1)*100)} % über UVP</span>`:""}${p.mp!=null&&oldP(p)&&priceDate(p)?`<span class="oldx">Preis vom ${dmy(priceDate(p))}, veraltet</span>`:""}`;
 /* Preis einer Ausführung passend zum Hauptpreis: die günstigste kostet genau den Hauptpreis, keine liegt darunter (solche Einträge sind älter) */
 const cfgMain=(p,c)=>{const m=priceOf(p);if(m==null)return c.p;const lo=Math.min(...p.cfg.map(x=>x.p));return c.p===lo?m:Math.max(c.p,m)};
 const bigHint=p=>{let b=null;(p.cfg||[]).forEach(x=>(p.cfg||[]).forEach(y=>{const s=x.st||x.ssd,t=y.st||y.ssd;if(s&&t&&t>s&&(y.ram||0)>=(x.ram||0)&&y.p<x.p&&(!b||x.p-y.p>b[1].p-b[0].p))b=[y,x]}));return b?`${b[0].l} kostet mit ca. ${eur(b[0].p)} weniger als ${b[1].l} mit ca. ${eur(b[1].p)}. Prüfe beide Preise vor dem Kauf.`:""};
@@ -37,7 +39,7 @@ LISTS = [
      'Magazine ${gr1(d.n)}</span>`:""})()}${isImp(g,i)?" · Import, geschätzt":""}</span>${dlHTML(g,i)}</span></button>`}).join("");\n  $("#top3")'),
     ("  let shown=0;\n  order.forEach((i,r)=>{", "  let shown=0,fr=0;\n  order.forEach((i,r)=>{"),
     ('row.querySelector(".rk").textContent=ok[i]?(r+1):"–";', '{const k=row.querySelector(".rk"),v=prov(g,i);if(ok[i]&&!v)fr++;k.textContent=ok[i]?(v?"vorl.":fr):"–";k.classList.toggle("pvr",ok[i]&&v);if(v)k.title="Vorläufige Wertung, kein fester Platz"}'),
-    ('${isImp(g,i)?"China "+eur(rawPrice(p)):p.mp!=null', '${isImp(g,i)?"Import, geschätzt":p.mp!=null&&p.uvp!=null&&p.mp>p.uvp*1.01?`<span class="c4">${Math.round((p.mp/p.uvp-1)*100)} % über UVP</span>`:p.mp!=null'),
+    ('${isImp(g,i)?"China "+eur(rawPrice(p)):p.mp!=null', '${goneP(p)?`<span class="c4">nicht lieferbar</span>`:isImp(g,i)?"Import, geschätzt":p.mp!=null&&p.uvp!=null&&p.mp>p.uvp*1.01?`<span class="c4">${Math.round((p.mp/p.uvp-1)*100)} % über UVP</span>`:p.mp!=null'),
     ('''<em class="pold">${esc(priceAgeTxt(p))}</em>`:""}`:`<span class="muted">Preis offen''', '''<em class="pold">${esc(priceAgeTxt(p))}${oldP(p)?", veraltet":""}</em>`:""}`:`<span class="muted">Preis offen'''),
     ("""'<br><span class="tie-t">≈ gleichauf</span>':"");""", """'<br><span class="tie-t">≈ gleichauf</span>':"")+(prov(g,i)?'<br><span class="pvx">vorläufig</span>':"")+dlHTML(g,i);"""),
     ("minmax(52px,.7fr)) 86px 72px`", "minmax(52px,.7fr)) 92px 88px`"),
@@ -89,6 +91,18 @@ function impCons(c){return ((ADVX&&ADVX.imp)||[]).filter(x=>x.min).map(x=>[x,cat
 """
 
 ADVISOR = [
+    # Chromebooks nur für einfache Aufgaben und mit Hinweis
+    ('if(F.has("os_win")&&os!=="win")return}\n    let pen=0;const cons=[];', 'if(F.has("os_win")&&os!=="win")return;if(os==="chrome"&&["code","3d","video","audio","aaa","heavy"].some(f=>F.has(f)))return}\n    let pen=0;const cons=[];if(os==="chrome")cons.push("Chromebook: Windows- und Mac-Programme laufen darauf nicht, nur Web- und Android-Apps.");'),
+    ('F.has("os_win")?"Windows":"Mac oder Windows"', 'F.has("os_win")?"Windows":"egal (Mac, Windows oder Chromebook)"'),
+    # Nur lieferbare Geräte empfehlen
+    ("const fx=p.fx||{};if(!p.cfg||!p.cfg.length)return;", "const fx=p.fx||{};if(!p.cfg||!p.cfg.length||goneP(p))return;"),
+    ("    const pr=priceOf(p);if(pr==null)return;\n    for(const k in V.tag)", "    const pr=priceOf(p);if(pr==null||goneP(p))return;\n    for(const k in V.tag)"),
+    ("const fx=p.fx;if(!fx||fx.sat||fx.stand)return;", "const fx=p.fx;if(!fx||fx.sat||fx.stand||goneP(p))return;"),
+    # Der Update-Wunsch ist eine feste Grenze
+    ('if(fx.upd<need.years){pen+=4*(need.years-fx.upd);cons.push("Updates nur für "+fx.upd+" Jahre.")}', "if(!(fx.upd>=need.years))return;"),
+    ("Kein Gerät im Kompass passt zu allen Antworten. Lockere die Größe oder das System, oder schau", "Kein Gerät im Kompass passt zu allen Antworten. Lockere die Größe, das System${isPh?\" oder die Nutzungsdauer (Updates)\":\"\"}, oder schau"),
+    # Gleiche Prozentzahl: Die Empfehlung steht vorn, sonst das günstigere Gerät
+    (".sort((x,y)=>pct(y)-pct(x)||x.price-y.price);", ".sort((x,y)=>pct(y)-pct(x)||(r.emp?(y.key===r.emp.key)-(x.key===r.emp.key):0)||x.price-y.price);"),
     ("/* ---------- Auswahl der drei Pakete ---------- */", IMPCAT + "/* ---------- Auswahl der drei Pakete ---------- */"),
     ("  const inB=C.filter(c=>c.price<=B*1.05);", "  let inB=C.filter(c=>c.price<=B);if(!inB.length)inB=C.filter(c=>c.price<=B*1.05);inB=floorL(inB);"),
     # Preise ungerundet wie in den Listen
@@ -127,11 +141,10 @@ ADVISOR = [
     ('  if(top.length<2)return "";\n  const name=c=>', '''  if(r.emp&&!top.some(c=>c.key===r.emp.key)){top.length=Math.min(top.length,4);top.push(r.emp)}
   if(top.length<2)return "";
   const name=c=>'''),
-    ("  return `<div class=\"t5\"><h3>Deine Top ${top.length}</h3>", '''  const wy=(()=>{const f=top[0],e=r.emp;if(!e||f.key===e.key)return "";const d=pct(f)-pct(e),m=c=>((ADVX&&ADVX.imp)||[]).filter(x=>x.min&&c.g&&catN(c,x.n)!=null&&catN(c,x.n)<MINW)[0],mf=m(f);
+    ("  return `<div class=\"t5\"><h3>Deine Top ${top.length}</h3>", '''  const wy=(()=>{const f=top[0],e=r.emp;if(!e||f.key===e.key)return "";const d=pct(f)-pct(e),lo=(c,x)=>c.g&&catN(c,x.n)!=null&&catN(c,x.n)<MINW,mf=f.g&&e.g&&((ADVX&&ADVX.imp)||[]).filter(x=>x.min&&lo(f,x)&&!lo(e,x))[0];
     const lead=`Warum steht die Empfehlung ${name(e)} nicht auf Platz 1? `;
-    if(mf&&!m(e))return lead+`${name(f)} erreicht bei ${mf.n} nur ${valT(f,mf.n)} von 10, und das ist dir wichtig.`;
-    if(f.price>e.price)return lead+`${name(f)} passt ${d>0?`nur ${d} ${d===1?"Prozentpunkt":"Prozentpunkte"} besser`:"genauso gut"}, kostet aber ${eur(f.price-e.price)} mehr.`;
-    return lead+`Beide passen gerundet gleich gut. Genau gerechnet liegt die Empfehlung minimal vorn, ${name(f)} ist dafür ${f.price<e.price?eur(e.price-f.price)+" günstiger":"gleich teuer"}.`})();
+    if(mf)return lead+`${name(f)} erreicht bei ${mf.n} nur ${valT(f,mf.n)} von 10, die Empfehlung ${valT(e,mf.n)}. Das ist dir wichtig.`;
+    return lead+`${name(f)} passt zu ${pct(f)} %, die Empfehlung zu ${pct(e)} %. ${f.price>e.price?`Für ${d} ${d===1?"Prozentpunkt":"Prozentpunkte"} mehr zahlst du ${eur(f.price-e.price)} mehr, das lohnt sich nach unserer Rechnung nicht.`:""}`})();
   return `<div class="t5"><h3>Deine Top ${top.length}</h3>'''),
     ('Darunter jeweils, warum es passt und der größte Haken.</p>', 'Darunter jeweils, warum es passt und wo es schwächer ist. Teilnoten von 1 bis 10 wie in der Rangliste.</p>${wy?`<p class="t5why">${esc(wy)}</p>`:""}'),
     ('''· über Budget":""}</span><div class="t5b">''', '''· über Budget":""}</span>${o&&o.i>=0?priceX(o.g.products[o.i])+(prov(o.g,o.i)?`<span class="dlx"><span class="pvx">Vorläufige Wertung</span></span>`:"")+dlHTML(o.g,o.i):""}<div class="t5b">'''),
