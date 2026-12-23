@@ -545,6 +545,7 @@ details.calc>div{padding:0 16px 16px}}
 .rr .subs{grid-column:3/-1}
 @media (max-width:900px){.rr>a{grid-template-columns:34px 64px minmax(0,1fr) 92px 58px}.rr .dl{grid-column:3/-1;display:flex;margin-top:-6px}.rr .dl i+i::before{content:"·"}}
 @media (max-width:560px){.rr>a{grid-template-columns:28px 56px minmax(0,1fr) 50px}.rr .dl{grid-column:1/-1;margin:0}.rr .rk.pv{font-size:9.5px}.rr .subs{grid-column:1/-1;grid-row:auto}}
+.gone{display:block;font-size:12px;font-weight:600;color:var(--s4)}.tkm .gone,.vc .gone,.tietx .gone{display:inline;margin-right:6px}
 .imp,.over{display:block;font-size:12px;font-weight:600;color:var(--s3)}.over{color:var(--s4)}
 .rr .pr small.imp,.pc .pr small.imp{color:var(--s3)}.rr .pr small.over,.pc .pr small.over{color:var(--s4)}
 .vc .imp,.vc .over,.vc .pold,.tkm .imp,.tkm .over{display:inline;margin-left:6px}
