@@ -5,7 +5,7 @@ Eingaben: src/data.json (Gerätedaten), src/scores.json (Wertungen) und src/calc
 beide mit tools/scores.js aus der Original-Seite berechnet, dazu config.json, links.json, tiktok.json.
 Aufruf: python3 tools/build.py
 """
-import datetime, html, json, os, re, shutil, itertools, sys
+import datetime, html, json, math, os, re, shutil, itertools, sys
 from urllib.parse import quote_plus, urljoin
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -172,9 +172,12 @@ def price_marks(p):
     o = datenlage.over_uvp(p)
     return f'<small class="over">{o} % über UVP</small>' if o else ""
 
+GONE = "Nicht lieferbar"
+def gone_mark(p): return f'<small class="gone">{GONE}</small>' if is_gone(p) else ""
+
 def price_line(p):
-    if p.get("mp") is None:
-        return '<span class="muted">derzeit nicht im Handel</span>'
+    if is_gone(p):
+        return f'<span class="muted">{gone_mark(p)}{f"zuletzt ca. {eur(p['mp'])}" if p.get("mp") else ""}</span>'
     return f'<span>ca. <b class="num">{eur(p["mp"])}</b>{price_marks(p)}{price_old(p)}</span>'
 
 def tier(v): return 1 if v >= 85 else 2 if v >= 70 else 3 if v >= 55 else 4
@@ -211,7 +214,18 @@ def names(ps, link=False):
     return ns[0] if len(ns) == 1 else ", ".join(ns[:-1]) + " und " + ns[-1]
 
 is_import = datenlage.is_import
-def is_gone(p): return p.get("mp") is None or (p.get("pn") or "").startswith("Nicht mehr regulär im Handel")
+def is_gone(p):
+    """Nicht lieferbar: kein Preis oder nicht mehr regulär im Handel. Solche Geräte behalten ihren Platz, werden aber nie beworben."""
+    return p.get("mp") is None or (p.get("pn") or "").startswith("Nicht mehr regulär im Handel")
+
+def best_avail(g):
+    """Bestplatziertes lieferbares Gerät mit fester Wertung, nur wenn der Platz 1 nicht lieferbar ist."""
+    if not g["_firm"] or any(not is_gone(p) for p in g["_tie"] or g["_firm"][:1]): return None
+    return next((p for p in g["_firm"] if not is_gone(p)), None)
+
+def avail_text(g, link=False):
+    p = best_avail(g)
+    return f'Bestes lieferbares Gerät: {names([p], link)}, Platz {p["_rank"]} mit {num(p["_tot"])} Punkten, {price_line(p)}' if p else ""
 
 def price_tip(ps, link=False):
     """Preis-Tipp: das günstigste Gerät der Gruppe. Verglichen werden nur Preise, die höchstens 30 Tage alt sind, mindestens zwei.
@@ -235,7 +249,8 @@ def price_tip(ps, link=False):
     return f' <span data-tipd="{min(veraltet.price_date(p) for p in used).isoformat()}">{s}</span>'
 
 def first_label(p):
-    """„Testsieger“ heißt Platz 1 nur, wenn beim Gerät ein Test verlinkt ist."""
+    """„Testsieger“ heißt Platz 1 nur, wenn beim Gerät ein Test verlinkt und es lieferbar ist."""
+    if is_gone(p): return "Platz 1, nicht lieferbar"
     return "Testsieger" if p["_dl"]["linked"] else "Platz 1"
 
 def top_label(g): return TIE if g["_tie"] else first_label(g["_top"][0])
@@ -254,7 +269,7 @@ def rank_text(g, p, of=False):
     return f'Platz {p["_rank"]}' + (" (gleichauf)" if p in g["_tie"] else "") + ((f' von {len(g["_firm"])}' + (" mit fester Wertung" if len(g["_firm"]) < len(g["_order"]) else "")) if of else "")
 
 # ---------- Layout ----------
-CSS_V = "9"
+CSS_V = "10"
 ICON_SEARCH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>'
 
 def page(path, title, desc, body, crumbs=None, jsonld=None, noindex=False, sect=None, back=None, after="", img=None):
@@ -294,7 +309,7 @@ def page(path, title, desc, body, crumbs=None, jsonld=None, noindex=False, sect=
 <div><h4>Rechtliches</h4><a href="/impressum/">Impressum</a><a href="/datenschutz/">Datenschutz</a><a href="/werbung/">Werbung{" &amp; Partner-Links" if TAG else ""}</a></div>
 </div><div class="foot-b"><span>Preise sind Richtwerte und können sich ändern.{" Links mit * sind Partner-Links." if TAG else ""}</span><span>© {YEAR} {e(CFG['site_name'])}</span></div></footer>
 <button class="totop" type="button" aria-label="Nach oben"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
-<script src="/assets/site.js?v={CSS_V}" defer></script><script src="/assets/fx.js?v={CSS_V}" defer></script>
+<script src="/assets/suche.js?v={CSS_V}" defer></script><script src="/assets/site.js?v={CSS_V}" defer></script><script src="/assets/fx.js?v={CSS_V}" defer></script>
 {CF_BEACON}</body></html>"""
     out = os.path.join(DIST, path.strip("/"), "index.html") if path != "/404.html" else os.path.join(DIST, "404.html")
     os.makedirs(os.path.dirname(out), exist_ok=True)
@@ -320,7 +335,7 @@ def back_link(url, label):
 
 # ---------- Karten ----------
 def product_card(g, p, cat=False, rank=True, first=False, top=False):
-    tie = f'<span class="tietx">{tie_text(g)}</span>' if top and g["_tie"] else ""
+    tie = f'<span class="tietx">{tie_text(g)}</span>' if top and g["_tie"] else f'<span class="tietx">{avail_text(g)}</span>' if top and best_avail(g) else ""
     return (f'<a class="pc{" first" if first else ""}" href="{p["_url"]}">{medal(p["_rank"]) if rank else ""}{pic(g, p)}'
             + (f'<span class="cat">{e(gtitle(g))}</span>' if cat else "")
             + (f'<span class="toplb{" tie" if g["_tie"] else ""}">{top_label(g)}</span>' if top else "")
@@ -344,6 +359,14 @@ def group_art(g, cls="art"):
     return sec_art(g["sect"], cls)
 
 # ---------- Rangliste ----------
+PL_K = 12  # „mittel“, Voreinstellung im Berater
+def pl_scores(g):
+    """Preis-Leistung wie plScores() im Berater: Wertung minus 12 Punkte je Verdopplung gegenüber dem mittleren Preis, höchstens 30."""
+    ps = [p["mp"] if p.get("mp") is not None else p.get("uvp") for p in g["products"]]
+    v = sorted(x for x in ps if x)
+    med = v[len(v) // 2] if v else None
+    return [p["_tot"] - max(-2.5 * PL_K, min(2.5 * PL_K, PL_K * math.log2(x / med))) if x and med else p["_tot"] - 5 for p, x in zip(g["products"], ps)]
+
 def build_group(g):
     s = SECT[g["sect"]]
     order = g["_order"]
@@ -354,6 +377,7 @@ def build_group(g):
     above = [p for p in order if p["_prov"] and firm and p["_x"] > firm[0]["_x"]]
     lead = (f"{len(order)} {t} im Vergleich, bewertet nach fester Formel aus Messwerten, Testurteilen und markierten Schätzungen. "
             + (f"{TIE}: {', '.join(p['_full'] for p in g['_tie'])}. Sie trennt weniger als 1 Punkt." if g["_tie"]
+               else f"Platz 1 hat {top[0]['_full']} mit {num(top[0]['_tot'])} von 100 Punkten, ist aber nicht lieferbar. Bestes lieferbares Gerät ist {best_avail(g)['_full']} mit {num(best_avail(g)['_tot'])} Punkten." if best_avail(g)
                else f"{first_label(top[0])} ist {top[0]['_full']} mit {num(top[0]['_tot'])} von 100 Punkten." if firm
                else f"Alle Wertungen sind noch vorläufig, deshalb gibt es keinen festen Platz 1. Die meisten Punkte hat derzeit {top[0]['_full']} ({num(top[0]['_tot'])} von 100).")
             + (f" {len(above)} {'Gerät hat' if len(above) == 1 else 'Geräte haben'} mehr Punkte, aber nur eine vorläufige Wertung." if above else ""))
@@ -362,14 +386,14 @@ def build_group(g):
     sw = sum(pf["w"]) or 1
     wi = sorted(range(len(cats)), key=lambda i: -pf["w"][i])[:3] if len(pf["w"]) == len(cats) else list(range(min(3, len(cats))))
     prices = sorted(p["mp"] for p in order if p.get("mp"))
-    rows = []
+    rows, pl = [], pl_scores(g)
     for p in order:
         mini = "".join(f'<span class="sub"><em>{e(cats[ci])}</em><b class="v{tier(p["_ca"][ci] * 10)}">{num(p["_ca"][ci])}</b>{bar(p["_ca"][ci])}</span>' for ci in range(len(cats)))
         mp = p.get("mp")
-        val = f'{p["_tot"] / mp * 100:.3f}' if mp else "0"
+        val = f"{pl[p['_i']]:.3f}" if not is_gone(p) else "-999"  # nicht lieferbar: ans Ende
         rows.append(f'<li class="rr" data-r="{p["_pos"]}"{" data-pv" if p["_prov"] else ""} data-p="{mp or ""}" data-v="{val}"><a href="{p["_url"]}"><span class="rk{" pv" if p["_prov"] else ""}">{p["_rank"] or "Vor­läufig"}</span>{pic(g, p)}'
                     f'<span class="nm"><b>{e(p["_full"])}</b><small>{e(p.get("s",""))}{(" · " + str(p["y"])) if p.get("y") else ""}</small></span>'
-                    f'<span class="pr">{eur(mp) if mp else "–"}{(price_marks(p) + price_old(p) + ("" if veraltet.price_is_old(p, TODAY) or price_marks(p) else "<small data-mp>ca. Marktpreis</small>")) if mp else "<small>nicht im Handel</small>"}</span>{sc(p, False)}{shares(p)}<span class="subs" style="--n:{len(cats)}" aria-label="Teilwertungen von 10">{mini}</span></a></li>')
+                    f'<span class="pr">{eur(mp) if mp else "–"}{(price_marks(p) + gone_mark(p) + ("" if is_gone(p) else price_old(p)) + ("" if is_gone(p) or veraltet.price_is_old(p, TODAY) or price_marks(p) else "<small data-mp>ca. Marktpreis</small>")) if mp else gone_mark(p)}</span>{sc(p, False)}{shares(p)}<span class="subs" style="--n:{len(cats)}" aria-label="Teilwertungen von 10">{mini}</span></a></li>')
     # Preis-Filter: sinnvolle Stufen aus den vorhandenen Preisen
     steps = []
     if len(prices) >= 5:
@@ -396,7 +420,7 @@ def build_group(g):
             if len(u) >= 3:
                 pm = next((p for p in g["products"] if u[1] in (p["n"], p["_full"])), None)
                 if pm:
-                    items.append(f'<a class="use" href="{pm["_url"]}">{pic(g, pm)}<span><span class="k">{e(u[0])}</span><b>{e(pm["_full"])}</b><span class="d">{e(u[2])}</span></span></a>')
+                    items.append(f'<a class="use" href="{pm["_url"]}">{pic(g, pm)}<span><span class="k">{e(u[0])}</span><b>{e(pm["_full"])}</b><span class="d">{e(u[2])}</span>{gone_mark(pm)}</span></a>')
         if items: uses = f'<section class="sec wrap" id="wofuer"><div class="sec-h"><div><h2>Am besten für …</h2><p>Die Stärksten in einzelnen Disziplinen.</p></div></div><div class="uses">{"".join(items)}</div></section>'
     method = "".join(f'<div class="mth"><b>{e(c["n"])}<span>{round(w / sw * 100)} %</span></b><p>{e(c.get("m",""))}</p></div>' for c, w in zip(g["cats"], pf["w"]))
     notes = "".join(f"<li>{e(n)}</li>" for n in g.get("notes", []))
@@ -412,7 +436,9 @@ def build_group(g):
     elif not firm:
         win_box = f'<div class="tiebox"><b>≈ {PROV}</b><span>{e(datenlage.why_prov(w["_dl"]))} Das betrifft hier alle Geräte, darum gibt es keine festen Plätze.</span></div>'
     else:
-        win_box = f"""<div class="winner"><span class="tr" aria-hidden="true">🏆</span><div><b>{first_label(w)}: {e(w['_full'])}</b><span>{num(w['_tot'])} von 100 Punkten{" · ≈ teils geschätzt" if w["_est"] else ""} · {price_line(w)}</span></div>{buy_buttons(w, True)}</div>"""
+        w = best_avail(g) or w
+        win_box = (f'<div class="tiebox"><b>{e(top[0]["_full"])}: {first_label(top[0])}</b><span>Das Gerät hat die meisten Punkte ({num(top[0]["_tot"])}), ist aber nicht mehr regulär im Handel.</span></div>' if w is not top[0] else "")
+        win_box += f"""<div class="winner"><span class="tr" aria-hidden="true">🏆</span><div><b>{first_label(w) if w is top[0] else "Bestes lieferbares Gerät"}: {e(w['_full'])}</b><span>{num(w['_tot'])} von 100 Punkten{" · ≈ teils geschätzt" if w["_est"] else ""} · {price_line(w)}</span></div>{buy_buttons(w, True)}</div>"""
     body = f"""<div class="wrap"><header class="phead"><div><p class="kicker">{e(s['n'])} · Rangliste {YEAR}</p><h1>{e(h1)}</h1><p class="lead">{e(lead)}</p>
 <div class="facts"><span>{len(order)} Geräte</span><span>{len(cats)} Kategorien</span>{f'<span>{eur(prices[0])} bis {eur(prices[-1])}</span>' if prices else ''}<span>Stand {e(CFG['updated'])}</span></div></div>{group_art(g)}</header></div>
 <nav class="jump" aria-label="Abschnitte"><div class="wrap jump-in">{jump}</div></nav>
@@ -538,7 +564,7 @@ def build_product(g, p):
     h1 = p["_full"]
     v = p["_tot"]
     lead_box = (f'<div class="tiebox"><b>≈ {TIE}</b>{tie_text(g, True)}</div>' if p in g["_tie"]
-                else f'<div class="tiebox win"><b>🏆 {first_label(p)}</b><span>Mindestens 1 Punkt Vorsprung vor Platz 2.{"" if dl["linked"] else " Ein Test ist hier noch nicht verlinkt."}</span></div>' if p["_rank"] == 1 and len(g["_firm"]) > 1
+                else f'<div class="tiebox win"><b>{"" if is_gone(p) else "🏆 "}{first_label(p)}</b><span>Mindestens 1 Punkt Vorsprung vor Platz 2.{"" if dl["linked"] else " Ein Test ist hier noch nicht verlinkt."} {avail_text(g, True)}</span></div>' if p["_rank"] == 1 and len(g["_firm"]) > 1
                 else f'<div class="tiebox"><b>≈ {PROV}</b><span>{e(datenlage.why_prov(dl))} Deshalb gibt es keinen festen Platz.</span></div>' if p["_prov"] else "")
     ng, nl = note_of(v)
     uv, mp = p.get("uvp"), p.get("mp")
@@ -552,7 +578,7 @@ def build_product(g, p):
 <div class="pinfo"><p class="kicker">{e(t)}</p><h1>{e(h1)}</h1><p class="sub">{e(p.get('s',''))}{(' · ' + str(p['y'])) if p.get('y') else ''}</p>
 <div class="scorebox"><div class="ring t{tier(v)}" style="--p:{v:.1f}"><div><b class="num">{round(v)}</b><span>von 100</span></div></div>
 <p><b>Note {ng} ({nl})</b>{"" if p["_prov"] else est(p)} {rank_text(g, p, True)} · {e(t)} {shares(p)}<a href="#wertung">So setzt sich die Wertung zusammen</a></p></div>{lead_box}{dev}
-<div class="buybox"><div class="pr">{f'<b class="num">{eur(mp)}</b>' if mp else '<b>Nicht im Handel</b>'}{f'<s class="num">UVP {eur(uv)}</s>' if uv and mp and mp < uv else f'<span class="uv">UVP {eur(uv)}</span>' if mp and datenlage.over_uvp(p) else ''}{save}{price_marks(p) if mp else ''}{price_old(p) if mp else ''}</div>
+<div class="buybox"><div class="pr">{f'<b>{GONE}</b>' if is_gone(p) else f'<b class="num">{eur(mp)}</b>'}{f'<span class="uv">zuletzt ca. {eur(mp)}</span>' if is_gone(p) and mp else f'<s class="num">UVP {eur(uv)}</s>' if uv and mp and mp < uv else f'<span class="uv">UVP {eur(uv)}</span>' if mp and datenlage.over_uvp(p) else ''}{"" if is_gone(p) else save + price_marks(p) + price_old(p)}</div>
 {f'<p class="src">Varianten: {e(var)}</p>' if var else ''}{big}{buy_buttons(p)}<p class="src">{e(pn)}</p></div></div></section></div>
 <nav class="jump" aria-label="Abschnitte"><div class="wrap jump-in">{jump}</div></nav>
 <section class="sec wrap" id="wertung"><div class="sec-h"><div><h2>Rechenweg der Wertung</h2><p>Tippe eine Kategorie an: Unterpunkte, Messwerte, Quellen und Gewichte. {NOLAB}</p></div></div>{calc}
@@ -563,10 +589,10 @@ def build_product(g, p):
 <section class="sec wrap" id="alternativen"><div class="sec-h"><div><h2>Direkt daneben in der Rangliste</h2><p>Ähnlich gute Geräte zum Vergleichen.</p></div><a class="more" href="{g['_url']}">Ganze Rangliste</a></div>
 <div class="grid">{''.join(product_card(g, x) for x in neigh)}</div>{('<h3 style="margin:28px 0 12px">Direkte Vergleiche</h3><div class="chips">' + vs + '</div>') if vs else ''}</section>
 <div class="wrap">{DISCLOSURE}</div>"""
-    after = (f'<div class="sticky-buy"><div><b>{e(h1)}</b><span>{round(v)} Punkte{" (vorläufig)" if p["_prov"] else " (≈)" if p["_est"] else ""} · {eur(mp) if mp else "nicht im Handel"}</span></div>'
+    after = (f'<div class="sticky-buy"><div><b>{e(h1)}</b><span>{round(v)} Punkte{" (vorläufig)" if p["_prov"] else " (≈)" if p["_est"] else ""} · {"nicht lieferbar" if is_gone(p) else eur(mp)}</span></div>'
              f'<a class="btn sm{" amz" if amazon_url(p) else ""}" href="{e(amazon_url(p) or idealo_url(p))}" rel="{"sponsored " if amazon_url(p) else ""}nofollow noopener" target="_blank">{"Bei Amazon*" if amazon_url(p) else "Preise"}</a></div>')
     desc = (f"{h1} im Vergleich: {round(v)} von 100 Punkten, {rank_text(g, p) if p["_prov"] else rank_text(g, p) + f" von {len(g['_firm'])}"} ({t}). "
-            + (f"Preis ca. {eur(mp)}. " if mp else "") + ("Daten, Rechenweg und verlinkte Tests." if dl["linked"] else "Daten und Rechenweg der Wertung."))[:158]
+            + ("Derzeit nicht lieferbar. " if is_gone(p) else f"Preis ca. {eur(mp)}. ") + ("Daten, Rechenweg und verlinkte Tests." if dl["linked"] else "Daten und Rechenweg der Wertung."))[:158]
     vv = vis(g, p)
     page(p["_url"], f"{h1}: Wertung, Daten & Preis | {CFG['site_name']}", desc, body,
          crumbs=[("Start", "/"), (s["n"], f"/{s['id']}/"), (t, g["_url"]), (h1, p["_url"])], sect=s["id"], after=after,
@@ -713,21 +739,28 @@ def build_home():
          img=("/assets/" + vis(hg, hp)["img"]) if vis(hg, hp) else None)
 
 # ---------- TikTok ----------
+def alt_card(g, p, label):
+    return (f'<a class="alt" href="{p["_url"]}">{pic(g, p)}<span><small>{label} · {rank_text(g, p)}</small><b>{e(p["_full"])}</b>'
+            f'<small>{e(p.get("s", ""))}</small><span>{price_line(p)}</span></span>{sc(p)}</a>')
+
 def build_tiktok():
     items = []
     for it in TIKTOK:
         g = GBYID[it["group"]]
         p = next(x for x in g["products"] if x["n"] == it["product"])
         vids = "".join(f'<span class="vtag" id="{e(v)}">Video {e(v[1:])}</span>' for v in it.get("videos", []))
-        use = next((u for u in g.get("uses", []) if len(u) >= 2 and u[1] in (p["n"], p["_full"])), None)
+        use = next((u for u in g.get("uses", []) if len(u) >= 2 and u[1] in (p["n"], p["_full"])), None) if not is_gone(p) else None
         use_h = f'<p class="tip"><b>Tipp im Kompass: {e(use[0])}.</b> {e(use[2]) if len(use) > 2 else ""}</p>' if use else ""
         # Schwächer platziert als die Besten: ehrlich sagen, warum es trotzdem gezeigt wird, und die beste Alternative nennen
         honest = ""
-        if it.get("trotzdem") and p not in g["_tie"] and p["_rank"] != 1:
+        if is_gone(p):
+            alt = next((x for x in g["_firm"] or g["_order"] if not is_gone(x)), None)
+            honest = f'<div class="tiebox"><b>{GONE}</b><span>{e(p["_full"])} ist nicht mehr regulär im Handel.</span></div>' + (alt_card(g, alt, "Bestes lieferbares Gerät") if alt else "")
+        elif it.get("trotzdem") and p not in g["_tie"] and p["_rank"] != 1:
             alt = [x for x in (g["_tie"] or g["_firm"] or g["_order"]) if not is_gone(x)][0]
             cheap = min((x for x in g["products"] if not is_gone(x)), key=lambda x: x["mp"]) is p
             honest = (f'<div class="tiebox"><b>Ehrlich gesagt: {("nur " + rank_text(g, p, True)) if p["_rank"] else f"{num(p["_tot"])} Punkte, vorläufige Wertung"}</b><span>{e(it["trotzdem"])}{" Es ist außerdem das günstigste Gerät der Liste." if cheap else ""}</span></div>'
-                      f'<a class="alt" href="{alt["_url"]}">{pic(g, alt)}<span><small>{"Bestplatzierte Alternative" if alt["_rank"] == 1 else "Beste lieferbare Alternative"} · {rank_text(g, alt)}</small><b>{e(alt["_full"])}</b><small>{e(alt.get("s", ""))}</small><span>{price_line(alt)}</span></span>{sc(alt)}</a>')
+                      + alt_card(g, alt, "Bestplatzierte Alternative" if alt["_rank"] == 1 else "Beste lieferbare Alternative"))
         items.append(f"""<article class="tk" id="{e(it['id'])}"><a href="{p['_url']}">{pic(g, p)}</a><div>{vids}<p class="kicker" style="margin:0 0 6px">{e(it['title'])}</p>
 <h2><a href="{p['_url']}">{e(p['_full'])}</a></h2><div class="tkm">{sc(p)}{shares(p)}<span>{rank_text(g, p, True)} · {e(gtitle(g))}</span><span>{price_line(p)}</span></div>
 <p>{e(it['why'])}</p>{honest}{use_h}{f'<p class="tip">{e(it["tip"])}</p>' if it.get('tip') else ''}{buy_buttons(p)}</div></article>""")
@@ -742,7 +775,7 @@ def build_search():
     for g in GROUPS:
         for p in g["_order"]:
             v = vis(g, p)
-            out.append({"n": p["_full"], "g": gtitle(g), "u": p["_url"], "s": round(p["_tot"], 1), "r": p["_rank"], **({"v": 1} if p["_prov"] else {"e": 1} if p["_est"] else {}),
+            out.append({"n": p["_full"], "g": gtitle(g), "u": p["_url"], "s": round(p["_tot"], 1), "r": p["_rank"], "c": g["id"], **({"x": 1} if is_gone(p) else {}), **({"v": 1} if p["_prov"] else {"e": 1} if p["_est"] else {}),
                         "b": p.get("s", ""), **({"i": "/assets/" + v["img"]} if v else {})})
     out.sort(key=lambda x: -x["s"])
     os.makedirs(os.path.join(DIST, "assets"), exist_ok=True)
@@ -752,7 +785,7 @@ def build_search():
 # Texte aus DATA.learn, die Bedienelemente beschreiben, die es nur im Berater gibt
 METHODE_TXT = {
     "Testurteil und ≈": "Gibt es keinen Messwert, zählt ein Testurteil. Ist beim Gerät kein Test verlinkt, steht dort „Einstufung ohne verlinkten Test“. Ein „≈“ heißt: geschätzt.",
-    "P/L-Punkte": "Wertung minus Abzug für den Preis. Wie stark der Preis zählt, stellst du im Berater unter „Preis-Leistung“ ein.",
+    "P/L-Punkte": "Wertung − 12 × log2(Preis ÷ mittlerer Preis der Liste), höchstens 30 Punkte Unterschied. Einfach gesagt: Doppelt so teuer kostet 12 Punkte, halb so teuer bringt 12. So sortieren auch die Ranglisten nach „Preis-Leistung“. Im Berater kannst du auf 6 oder 18 Punkte umstellen.",
 }
 
 def example_calc():
@@ -823,7 +856,7 @@ def main():
     app = open(os.path.join(ROOT, "src/original.html"), encoding="utf-8").read()
     app = app.replace('<meta charset=utf8>', f'<meta charset=utf8><meta name="robots" content="noindex"><link rel="canonical" href="{DOMAIN}/">', 1)
     app = app_shell.apply(app, DATA, CSS_V, HONEST, IMPORTS)
-    i = app.rfind('</body>'); app = app[:i] + f'<script src="/assets/fx.js?v={CSS_V}" defer></script>' + app[i:]
+    i = app.rfind('</body>'); app = app[:i] + f'<script src="/assets/suche.js?v={CSS_V}" defer></script><script src="/assets/fx.js?v={CSS_V}" defer></script>' + app[i:]
     if CF_BEACON:
         i = app.rfind('</body>'); app = app[:i] + CF_BEACON + app[i:]
     os.makedirs(os.path.join(DIST, "app"))

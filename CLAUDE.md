@@ -38,6 +38,10 @@
 - Wir haben keine eigenen Labortests: nirgends „von uns getestet“ oder „aus echten Tests“ schreiben. Partner-Texte erscheinen nur, wenn `amazon_tag` gesetzt ist.
 - Weicht eine Wertung mehr als 15 Punkte vom Schnitt der verlinkten Tests ab, zeigt die Geräteseite einen Hinweis. Schwache Testquellen stehen mit Grund in `WEAK` (`tools/datenlage.py`), sie zählen dabei nicht mit.
 - Import-Geräte zeigen überall China-Preis × 1,25 als „Import, geschätzt“. „Über UVP“, der Speicher-Hinweis und das Alter für den Preis-Tipp entstehen ebenfalls beim Build.
+- Nicht lieferbar (`mp` leer oder `pn` beginnt mit „Nicht mehr regulär im Handel“): Platz bleibt, aber kein „Testsieger“, kein Preis-Leistungs-Sieger und keine Berater-Empfehlung. Seite und /tiktok/ zeigen daneben das beste lieferbare Gerät. Der Text in `pn` muss genau so beginnen.
+- „Preis-Leistung“ rechnet `pl_scores()` in `tools/build.py` wie `plScores()` im Berater. Nur gemeinsam ändern.
+- Berater: Der Update-Wunsch (`fx.upd`) ist eine feste Grenze. Chromebooks haben `fx.os` = `chrome`, nie `win`.
+- Suche: `assets/suche.js` gilt für Seite und Berater. Neue Rangliste: dort in `KW` andere Wörter eintragen. Neue Kurznamen in `SYN`.
 - Meldet der Build eine fehlende Stelle aus `tools/app_berater.py` (Berater und Listen in `/app/`), dort den Suchtext anpassen.
 
 ## Sparsam arbeiten (Caveman-Regeln, gelten für jeden Lauf)

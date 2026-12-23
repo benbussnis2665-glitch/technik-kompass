@@ -73,9 +73,10 @@ DARK = ('--bg:#0a0f1a;--card:#131b2b;--card-2:#1d2740;--surf:#1d2740;--sheet:#13
         '--glass-line:#26314a;--track:#26314a;--a1:#34c98a;--a2:#9ccc5a;--a3:#f0b04a;--a4:#ff8a80;--t1:#34c98a;--t2:#9ccc5a;--t3:#f0b04a;--t4:#ff8a80')
 
 # Gleichstand: unter 1 Punkt Abstand gibt es keinen alleinigen Testsieger
-SEAL_OLD = 'put(w,g.cats.some((c,ci)=>isEst(g,ci,w))?"Testsieger (vorläufig)":R.tot[w]-second<1?"Testsieger (knapp)":"Testsieger")}'
-SEAL_NEW = ('if(R.tot[w]-second<1)av.filter(i=>R.tot[w]-R.tot[i]<1).forEach(i=>put(i,"' + TIE + '"));'
-            'else if(w>=0)put(w,linkedT(g,w)?"Testsieger":"Platz 1")}')
+SEAL_OLD = 'put(w,g.cats.some((c,ci)=>isEst(g,ci,w))?"Testsieger (vorläufig)":R.tot[w]-second<1?"Testsieger (knapp)":"Testsieger")}put(top(plScores(g,R.tot)),"Preis-Leistungs-Sieger");'
+SEAL_NEW = ('const buy=av.filter(i=>!goneP(g.products[i]));const pl=plScores(g,R.tot);if(R.tot[w]-second<1)av.filter(i=>R.tot[w]-R.tot[i]<1).forEach(i=>put(i,"' + TIE + '"));'
+            'else if(w>=0){put(w,goneP(g.products[w])?"Platz 1, nicht lieferbar":linkedT(g,w)?"Testsieger":"Platz 1");if(goneP(g.products[w])&&buy.length)put(buy.reduce((b,i)=>R.tot[i]>R.tot[b]?i:b),"Bestes lieferbares Gerät")}'
+            'put(buy.length?buy.reduce((b,i)=>pl[i]>pl[b]?i:b):-1,"Preis-Leistungs-Sieger")}')
 
 TIEBOX_OLD = ('te.innerHTML=tieSet.size?`<b>≈ Praktisch gleichauf:</b> Die ersten ${tieSet.size+1} trennt weniger als 1 Punkt (Messunsicherheit). '
               'Entscheide nach deinem Schwerpunkt.`:""')
@@ -113,7 +114,7 @@ def apply(app, DATA, css_v, honest, imports):
     sub('.slice(0,4):[]);\n  {const te=$("#tie")', ':[]);\n  {const te=$("#tie")')
     sub(TIEBOX_OLD, TIEBOX_NEW)
     sub('const lab=k==="all"?(gid==="handys"?"Bestes Handy":"Testsieger"):pf.n;',
-        f'const lab=k==="all"?(ord.length>1&&key[ord[0]]-key[ord[1]]<1?"{TIE}":linkedT(g,ord[0])?"Testsieger":"Platz 1"):pf.n;')
+        f'const lab=k==="all"?(ord.length>1&&key[ord[0]]-key[ord[1]]<1?"{TIE}":goneP(g.products[ord[0]])?"Platz 1, nicht lieferbar":linkedT(g,ord[0])?"Testsieger":"Platz 1"):pf.n;')
     sub('/^Testsieger/i.test(t)||/^Gesamt$/i', f'/^(Testsieger|{TIE})/i.test(t)||/^Gesamt$/i')
     sub('title:/^Testsieger/i.test(t)?"Testsieger":"Gesamtwertung",seal:/^Testsieger/i.test(t)', f'title:/^Testsieger/i.test(t)?"Testsieger":/^{TIE}/i.test(t)?"{TIE}":"Gesamtwertung",seal:/^(Testsieger|{TIE})/i.test(t)')
     sub('`„Testsieger“ heißt: Platz 1 in der normalen Gesamtwertung aller ${n} ${esc(g.title)}. `',
@@ -150,6 +151,30 @@ def apply(app, DATA, css_v, honest, imports):
     sub("const IMPX=1.25;", "const IMPX=1; /* Aufschlag steckt schon in mp, cfg und ph, siehe tools/datenlage.py */")
     for old, new in LISTS: sub(old, new)
     for old, new in ADVISOR: sub(old, new)
+
+    # „Frei fragen“, Wunschliste, Abstimmungen und Erfahrungen brauchen Claude und laufen auf der Website nicht
+    sub('["wish","Wünsche","Geräte für den Kompass vorschlagen"],', '')
+    sub(',["umfrage","Abstimmen","Freunde entscheiden lassen"]);', ');')
+    sub('["finder","Selbst filtern"],["ask","Frei fragen"]]', '["finder","Selbst filtern"]]')
+    sub('"fav","cmp","finder","ask","wish","umfrage","erklaert",...', '"fav","cmp","finder","erklaert",...')
+    sub('+(q.split(/\\s+/).length>=2||!hits.length?`<button type="button" data-ask="1">', '+(0?`<button type="button" data-ask="1">')
+    sub('<button class="linkbtn small" type="button" id="ftwish">Gerät fehlt? Wunschliste</button>', '')
+    sub('$("#ftwish").addEventListener("click",()=>go("wish",true))', '')
+    sub('<button class="btn blue" type="button" id="cmpoll">Freunde abstimmen lassen</button><button class="btn ghost" type="button" id="cmshare">', '<button class="btn blue" type="button" id="cmshare">')
+    sub('  $("#cmpoll").addEventListener("click",()=>{st.pollDraft=its.map(x=>keyOf(x.g,x.i));st.pollFocus=null;go("umfrage",true)});\n', '')
+    sub('${fold("exp","Erfahrungen von Nutzern",expN?expN+" Erfahrung"+(expN>1?"en":""):"",expHTML(g,i))}', '')
+    sub('{st.pollFocus=x.slice(8);go("umfrage",false);return true}', '{go("cmp",false);return true}')
+    sub('Wähl das ähnlichste Gerät oder schreib es auf die Wunschliste.', 'Wähl das ähnlichste Gerät.')
+    sub('Versuch ein anderes Wort oder schreib es auf die Wunschliste.', 'Versuch ein anderes Wort.')
+    sub('Über „Gerät fehlt? Wunschliste“ kannst du Hinweise hinterlassen.', 'Schreib an die Adresse im <a href="/impressum/">Impressum</a>.')
+
+    # Gleiche Suche wie auf der Hauptseite (assets/suche.js), die alte bleibt als Reserve
+    sub('function smartHits0(q){\n', 'let TKI=null;\nfunction smartHits0(q){\n'
+        '  if(window.TKSuche){const f=q.toLowerCase().split(/\\s+/).filter(w=>w&&!SSTOP.has(w)&&!/^\\d{3,5}(€)?$/.test(w)).join(" ");if(!f)return [];\n'
+        '    TKI=TKI||INDEX.map(x=>{const g=x.g,p=g.products[x.i];const R=SEALR[g.id]||(SEALR[g.id]=scoreAll(g,dispW(g),[]));return {...x,n:p.n,c:g.id,g0:g,g:g.title,b:p.s||"",s:R.tot[x.i]}});\n'
+        '    const H=TKSuche(f,TKI);if(H.length)return H.map(x=>({g:x.g0,i:x.i,t:x.t,tk:1}))}\n')
+    sub('function smartHits(q){', 'const SEALR={};\nfunction smartHits(q){')
+    sub('L=H.slice().sort((a,b)=>tv(b)-tv(a)).filter(', 'L=(H[0].tk?H.slice():H.slice().sort((a,b)=>tv(b)-tv(a))).filter(')
 
     # Texte
     sub('Diese Seite setzt selbst keine Cookies, nutzt kein Tracking und keine Analyse-Dienste und lädt keine Schriften oder Skripte von Drittanbietern.',
