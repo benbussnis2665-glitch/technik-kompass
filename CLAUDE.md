@@ -40,7 +40,7 @@
 - Neue Schätzung immer am Unterpunkt mit `e` markieren (Gerätename und Grund), sonst stimmt der Anteil nicht. Kommt ein Messwert oder Test dazu, `e` entfernen.
 - Gerät ohne verlinkten Test (kein `ext` mit URL, `WEAK` zählt nicht): Unterpunkte heißen „ohne verlinkten Test“ statt „Tests“. „Testsieger“ gibt es nur mit verlinktem Test, sonst „Platz 1“. Das macht der Build, eigene Texte genauso schreiben.
 - Gruppen `cases` und `wireless`: alles ist geschätzt, neue Geräte dort in jedem Unterpunkt mit `e` markieren.
-- Messwert nur für das Gerät eintragen, an dem er gemessen wurde. Vom Schwestermodell oder Chip übernommen: `e` mit Grund. Herstellerangaben (z. B. nits) nie als Messung ausgeben, `GOF`/`evSrc` in `src/original.html` nennt die Quelle je Gerät.
+- Messwert nur für das Gerät eintragen, an dem er gemessen wurde. Vom Schwestermodell oder Chip übernommen: `e` mit Grund. Herstellerangaben (z. B. nits) nie als Messung ausgeben, `GOF`/`evSrc` in `src/original.html` nennt die Quelle je Gerät. Stammt ein Messwert aus einem anderen Test als die übrige Messreihe, an der Reihe `es: {"Gerätename": ["netzwelt-Messung", "https://…"]}` eintragen.
 - Wir haben keine eigenen Labortests: nirgends „von uns getestet“ oder „aus echten Tests“ schreiben. Partner-Texte erscheinen nur, wenn `amazon_tag` gesetzt ist.
 - Weicht eine Wertung mehr als 15 Punkte vom Schnitt der verlinkten Tests ab, zeigt die Geräteseite einen Hinweis. Schwache Testquellen stehen mit Grund in `WEAK` (`tools/datenlage.py`), sie zählen dabei nicht mit.
 - Import-Geräte zeigen überall China-Preis × 1,25 als „Import, geschätzt“. „Über UVP“, der Speicher-Hinweis und das Alter für den Preis-Tipp entstehen ebenfalls beim Build.
