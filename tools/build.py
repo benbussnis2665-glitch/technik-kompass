@@ -269,7 +269,7 @@ def rank_text(g, p, of=False):
     return f'Platz {p["_rank"]}' + (" (gleichauf)" if p in g["_tie"] else "") + ((f' von {len(g["_firm"])}' + (" mit fester Wertung" if len(g["_firm"]) < len(g["_order"]) else "")) if of else "")
 
 # ---------- Layout ----------
-CSS_V = "10"
+CSS_V = "11"
 ICON_SEARCH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>'
 
 def page(path, title, desc, body, crumbs=None, jsonld=None, noindex=False, sect=None, back=None, after="", img=None):
@@ -282,7 +282,7 @@ def page(path, title, desc, body, crumbs=None, jsonld=None, noindex=False, sect=
     ldh = "".join(f'<script type="application/ld+json">{json.dumps(x, ensure_ascii=False)}</script>' for x in ld)
     bc = ""
     if crumbs and len(crumbs) > 1:
-        bc = '<nav class="crumbs" aria-label="Brotkrumen">' + '<span class="sep">›</span>'.join(
+        bc = '<nav class="crumbs" aria-label="Brotkrumen">' + '<span class="sep" aria-hidden="true">›</span>'.join(
             f'<a href="{e(u)}">{e(n)}</a>' if i < len(crumbs) - 1 else f'<span aria-current="page">{e(n)}</span>' for i, (n, u) in enumerate(crumbs)) + "</nav>"
     nav = "".join(f'<a href="/{s["id"]}/"{" aria-current=\"page\"" if sect == s["id"] else ""}>{e(s["n"])}</a>' for s in DATA["sections"])
     ogi = f'<meta property="og:image" content="{e(DOMAIN + img)}">' if img else ""
@@ -291,7 +291,8 @@ def page(path, title, desc, body, crumbs=None, jsonld=None, noindex=False, sect=
 <title>{e(title)}</title><meta name="description" content="{e(desc)}">
 <link rel="canonical" href="{e(canon)}">{'<meta name="robots" content="noindex">' if noindex else ''}
 <meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:type" content="website"><meta property="og:url" content="{e(canon)}">{ogi}
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#0a0f1a" media="(prefers-color-scheme:dark)">
+<script>try{{var t=JSON.parse(localStorage.getItem("tk-theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}}catch(e){{}}</script>
 <link rel="icon" href="/assets/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css?v={CSS_V}">{ldh}
 </head><body>
 <a class="skip" href="#inhalt">Zum Inhalt springen</a>
@@ -304,9 +305,9 @@ def page(path, title, desc, body, crumbs=None, jsonld=None, noindex=False, sect=
 {after}
 <footer class="foot"><div class="foot-in">
 <div><a class="logo" href="/"><i><img src="/assets/icon.svg" width="20" height="20" alt=""></i><span>{e(CFG['site_name'])}</span></a><p>Unabhängige Geräte-Ranglisten mit offener Formel. {HONEST} Stand {e(CFG['updated'])}.</p></div>
-<div><h4>Beliebt</h4><a href="/handys/handys/">Beste Handys</a><a href="/kopfhoerer/in-ear/">Beste In-Ear-Kopfhörer</a><a href="/laptops/laptops/">Beste Laptops</a><a href="/tv/tvs/">Beste Fernseher</a></div>
-<div><h4>Werkzeuge</h4><a href="/app/#test">Persönlicher Berater</a><a href="/vergleich/">Vergleiche</a><a href="/methode/">So wird bewertet</a><a href="/tiktok/">Aus den Videos</a></div>
-<div><h4>Rechtliches</h4><a href="/impressum/">Impressum</a><a href="/datenschutz/">Datenschutz</a><a href="/werbung/">Werbung{" &amp; Partner-Links" if TAG else ""}</a></div>
+<div><h2>Beliebt</h2><a href="/handys/handys/">Beste Handys</a><a href="/kopfhoerer/in-ear/">Beste In-Ear-Kopfhörer</a><a href="/laptops/laptops/">Beste Laptops</a><a href="/tv/tvs/">Beste Fernseher</a></div>
+<div><h2>Werkzeuge</h2><a href="/app/#test">Persönlicher Berater</a><a href="/vergleich/">Vergleiche</a><a href="/methode/">So wird bewertet</a><a href="/tiktok/">Aus den Videos</a></div>
+<div><h2>Rechtliches</h2><a href="/impressum/">Impressum</a><a href="/datenschutz/">Datenschutz</a><a href="/werbung/">Werbung{" &amp; Partner-Links" if TAG else ""}</a></div>
 </div><div class="foot-b"><span>Preise sind Richtwerte und können sich ändern.{" Links mit * sind Partner-Links." if TAG else ""}</span><span>© {YEAR} {e(CFG['site_name'])}</span></div></footer>
 <button class="totop" type="button" aria-label="Nach oben"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
 <script src="/assets/suche.js?v={CSS_V}" defer></script><script src="/assets/site.js?v={CSS_V}" defer></script><script src="/assets/fx.js?v={CSS_V}" defer></script>
@@ -370,6 +371,7 @@ def pl_scores(g):
 def build_group(g):
     s = SECT[g["sect"]]
     order = g["_order"]
+    listed = g["_firm"] + [p for p in order if p["_prov"]]  # feste Plätze zuerst, vorläufige darunter
     t = gtitle(g)
     h1 = f"Die besten {t} {YEAR}"
     top, firm = g["_top"], g["_firm"]
@@ -387,11 +389,13 @@ def build_group(g):
     wi = sorted(range(len(cats)), key=lambda i: -pf["w"][i])[:3] if len(pf["w"]) == len(cats) else list(range(min(3, len(cats))))
     prices = sorted(p["mp"] for p in order if p.get("mp"))
     rows, pl = [], pl_scores(g)
-    for p in order:
+    for n, p in enumerate(listed, 1):
+        if firm and nprov and n == len(firm) + 1:
+            rows.append(f'<li class="rl-div" data-div><b>Vorläufige Wertungen ({nprov})</b><span>Diese Geräte sind noch nicht genug getestet, ein Teil der Punkte ist geschätzt. Sobald Messwerte oder Tests da sind, rücken sie mit festem Platz nach oben.</span></li>')
         mini = "".join(f'<span class="sub"><em>{e(cats[ci])}</em><b class="v{tier(p["_ca"][ci] * 10)}">{num(p["_ca"][ci])}</b>{bar(p["_ca"][ci])}</span>' for ci in range(len(cats)))
         mp = p.get("mp")
         val = f"{pl[p['_i']]:.3f}" if not is_gone(p) else "-999"  # nicht lieferbar: ans Ende
-        rows.append(f'<li class="rr" data-r="{p["_pos"]}"{" data-pv" if p["_prov"] else ""} data-p="{mp or ""}" data-v="{val}"><a href="{p["_url"]}"><span class="rk{" pv" if p["_prov"] else ""}">{p["_rank"] or "Vor­läufig"}</span>{pic(g, p)}'
+        rows.append(f'<li class="rr" data-r="{n}"{" data-pv" if p["_prov"] else ""} data-p="{mp or ""}" data-v="{val}"><a href="{p["_url"]}"><span class="rk{" pv" if p["_prov"] else ""}">{p["_rank"] or "Vor­läufig"}</span>{pic(g, p)}'
                     f'<span class="nm"><b>{e(p["_full"])}</b><small>{e(p.get("s",""))}{(" · " + str(p["y"])) if p.get("y") else ""}</small></span>'
                     f'<span class="pr">{eur(mp) if mp else "–"}{(price_marks(p) + gone_mark(p) + ("" if is_gone(p) else price_old(p)) + ("" if is_gone(p) or veraltet.price_is_old(p, TODAY) or price_marks(p) else "<small data-mp>ca. Marktpreis</small>")) if mp else gone_mark(p)}</span>{sc(p, False)}{shares(p)}<span class="subs" style="--n:{len(cats)}" aria-label="Teilwertungen von 10">{mini}</span></a></li>')
     # Preis-Filter: sinnvolle Stufen aus den vorhandenen Preisen
@@ -408,7 +412,7 @@ def build_group(g):
 {flt}{f'<label class="ck"><input type="checkbox" data-firm> Nur feste Wertungen</label>' if firm and nprov else ""}<span class="small muted" data-cnt>{len(order)} von {len(order)}</span></div>
 <ol class="rl">{''.join(rows)}</ol><p class="empty" hidden>Mit dieser Auswahl gibt es hier kein Gerät.</p></div>"""
     trows = []
-    for p in order:
+    for p in listed:
         cells = "".join(f'<td class="n">{num(p["_ca"][ci])}</td>' for ci, c in enumerate(cats))
         trows.append(f'<tr><td class="n">{p["_rank"] or "vorl."}</td><th scope="row"><a href="{p["_url"]}">{e(p["_full"])}</a></th><td class="n tot">{round(p["_tot"])}</td>{cells}<td class="n">{eur(p.get("mp")) or "–"}</td></tr>')
     table = (f'<div class="tbox"><table class="rank"><thead><tr><th class="n">#</th><th>Gerät</th><th class="n">Punkte</th>'
@@ -446,7 +450,7 @@ def build_group(g):
 <div class="podium">{''.join(product_card(g, p, first=(i == 0)) for i, p in enumerate(top))}</div>
 {win_box}</section>
 <section class="sec wrap" id="rangliste"><div class="sec-h"><div><h2>Komplette Rangliste</h2><p>Sortiere nach Wertung, Preis oder Preis-Leistung. Tippe ein Gerät an für alle Details.</p></div></div>
-{f'<div class="tiebox"><b>≈ {nprov} von {len(order)} Wertungen sind vorläufig</b><span>{PROV_RULE} Sortiert sind alle nach Punkten.</span></div>' if nprov else ''}{ranking}
+{f'<div class="tiebox"><b>≈ {nprov} von {len(order)} Wertungen sind vorläufig</b><span>{PROV_RULE} {"Feste Wertungen stehen oben, vorläufige darunter." if firm else "Sortiert sind alle nach Punkten."}</span></div>' if nprov else ''}{ranking}
 <details class="box"><summary>Alle Teilnoten als Tabelle</summary><div><p class="small muted">Teilnoten von 1 bis 10. Die Gesamtpunkte gewichten sie wie unter „So wird gewertet“.</p>{table}</div></details></section>
 {uses}
 {('<section class="sec wrap" id="vergleiche"><div class="sec-h"><div><h2>Beliebte Vergleiche</h2><p>Die Top-Geräte im direkten Duell.</p></div></div><div class="chips">' + ''.join(duels) + '</div></section>') if duels else ''}
@@ -702,9 +706,9 @@ def news_calendar():
     return f'<div class="ncal" data-ncal><script type="application/json">{js}</script><div class="news" data-ncal-fb>{fb}</div></div>'
 
 
-COMPASS = ('<svg class="compass" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="57" fill="#fff" stroke="#d5dbe5" stroke-width="2"/>'
+COMPASS = ('<svg class="compass" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="57" fill="var(--card)" stroke="var(--line-2)" stroke-width="2"/>'
            '<circle cx="60" cy="60" r="49" fill="none" stroke="#1f5eff" stroke-opacity=".35" stroke-width="5" stroke-dasharray="1.2 11.63" stroke-dashoffset=".6"/>'
-           '<g class="needle"><path d="M60 18l9 42H51z" fill="#1f5eff"/><path d="M60 102l9-42H51z" fill="#c9d0db"/></g><circle cx="60" cy="60" r="5" fill="#fff" stroke="#0d1526" stroke-width="2.5"/></svg>')
+           '<g class="needle"><path d="M60 18l9 42H51z" fill="#1f5eff"/><path d="M60 102l9-42H51z" fill="#c9d0db"/></g><circle cx="60" cy="60" r="5" fill="var(--card)" stroke="var(--ink)" stroke-width="2.5"/></svg>')
 
 def build_home():
     total = sum(len(g["products"]) for g in GROUPS)

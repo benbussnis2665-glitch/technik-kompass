@@ -4,6 +4,8 @@
 - Wertungslogik nie ändern: Punkte kommen ausschließlich aus `src/scores.json` (berechnet aus der Original-Seite).
 - Nach jeder Änderung an `src/original.html`: erst `node tools/scores.js …`, dann `node tools/visuals.js` (rendert nur geänderte Handys neu; `--alle` nur nach Änderungen am 3D-Renderer), dann `python3 tools/build.py`. `assets/gen/` mit committen.
 - Design liegt in `assets/style.css`, `assets/site.js` und den HTML-Vorlagen in `tools/build.py`. Läufe, die nur Daten pflegen, ändern diese Dateien nicht.
+- Farben nur als Variablen in `assets/style.css` (hell in `:root`, dunkel im Block darunter, gleiche Werte wie `DARK` in `tools/app_shell.py`). Nie `#fff` als Fläche schreiben, sonst bricht der Dunkelmodus. Kontrast mindestens 4,5.
+- Ranglisten zeigen feste Wertungen zuerst, vorläufige darunter. Bei CSS- oder JS-Änderung `CSS_V` in `tools/build.py` erhöhen.
 - Vor dem Push prüfen: `python3 tools/build.py` läuft ohne Fehler und meldet mindestens 1.200 Seiten.
 - Gleichstand: Liegt Platz 2 weniger als 1 Punkt hinter Platz 1 (ungerundet), heißt niemand „Testsieger“, sondern alle Betroffenen „Gleichauf an der Spitze“. Das macht der Build. Auch in Texten (News, `uses`, `tiktok.json`) so schreiben.
 - `src/calc.json` entsteht mit `tools/scores.js` und wird immer mitcommittet.
