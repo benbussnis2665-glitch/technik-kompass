@@ -135,7 +135,7 @@ $$("[data-fold]").forEach(function(box){var n=+box.dataset.fold,kids=[].slice.ca
   b.addEventListener("click",function(){var c=box.classList.toggle("folded");b.textContent=c?box.dataset.more:"Weniger anzeigen";b.setAttribute("aria-expanded",!c);if(c)box.scrollIntoView({behavior:RED?"auto":"smooth",block:"nearest"})})});
 
 /* ---------- Preise älter als 30 Tage markieren (Datum steht im HTML) ---------- */
-$$(".pold[data-pd]").forEach(function(el){if(Date.now()-new Date(el.dataset.pd+"T00:00:00")>31*864e5){el.hidden=false;var m=el.nextElementSibling;if(m&&m.hasAttribute("data-mp"))m.hidden=true}});
+$$(".pold[data-pd]").forEach(function(el){if(Date.now()-new Date(el.dataset.pd+"T00:00:00")>31*864e5){if(!el.textContent)el.textContent="Preis vom "+el.dataset.pd.split("-").reverse().join(".")+", veraltet";el.hidden=false;var m=el.nextElementSibling;if(m&&m.hasAttribute("data-mp"))m.hidden=true}});
 
 /* Preis-Tipp nur mit Preisen, die höchstens 30 Tage alt sind */
 $$("[data-tipd]").forEach(function(el){if(Date.now()-new Date(el.dataset.tipd+"T00:00:00")>31*864e5)el.textContent="Kein Preis-Tipp: Dafür fehlen Preise, die höchstens 30 Tage alt sind."});

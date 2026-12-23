@@ -18,7 +18,7 @@ const firmN=g=>g.products.filter((_,k)=>!prov(g,k)).length;
 const oldP=p=>{const d=priceDate(p);return !d||(Date.now()-new Date(d))/DAYMS>31};
 /* Nicht lieferbar: behält den Platz, wird aber nicht empfohlen */
 const goneP=p=>p.mp==null||/^Nicht mehr regulär im Handel/.test(p.pn||"");
-const priceX=(p)=>goneP(p)?`<span class="ovx">Nicht lieferbar</span>`:`${p.fx&&p.fx.eu===0?'<span class="impx">Import, geschätzt</span>':p.uvp&&p.mp>p.uvp*1.01?`<span class="ovx">${Math.round((p.mp/p.uvp-1)*100)} % über UVP</span>`:""}${p.mp!=null&&oldP(p)&&priceDate(p)?`<span class="oldx">Preis vom ${dmy(priceDate(p))}, veraltet</span>`:""}`;
+const priceX=(p)=>goneP(p)?`<span class="ovx">Nicht lieferbar</span>`:`${p.fx&&p.fx.eu===0?'<span class="impx">Import, geschätzt</span>':p.uvp&&p.mp>p.uvp*1.01?`<span class="ovx">${Math.round((p.mp/p.uvp-1)*100)} % über UVP</span>`:""}${p.mp!=null&&oldP(p)&&priceDate(p)?`<span class="oldx">Preis vom ${dmy(priceDate(p))}, veraltet</span>`:""}${p.vk&&!goneP(p)?`<span class="vkx">zzgl. ${eur(p.vk)} Versand</span>`:""}`;
 /* Preis einer Ausführung passend zum Hauptpreis: die günstigste kostet genau den Hauptpreis, keine liegt darunter (solche Einträge sind älter) */
 const cfgMain=(p,c)=>{const m=priceOf(p);if(m==null)return c.p;const lo=Math.min(...p.cfg.map(x=>x.p));return c.p===lo?m:Math.max(c.p,m)};
 const bigHint=p=>{let b=null;(p.cfg||[]).forEach(x=>(p.cfg||[]).forEach(y=>{const s=x.st||x.ssd,t=y.st||y.ssd;if(s&&t&&t>s&&(y.ram||0)>=(x.ram||0)&&y.p<x.p&&(!b||x.p-y.p>b[1].p-b[0].p))b=[y,x]}));return b?`${b[0].l} kostet mit ca. ${eur(b[0].p)} weniger als ${b[1].l} mit ca. ${eur(b[1].p)}. Prüfe beide Preise vor dem Kauf.`:""};

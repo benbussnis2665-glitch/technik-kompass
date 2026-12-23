@@ -571,3 +571,4 @@ details.calc>div{padding:0 16px 16px}}
 .rl-div{list-style:none;padding:16px 4px 4px}.rl-div b{display:block;font-size:17px}.rl-div span{display:block;font-size:14px;color:var(--muted);max-width:72ch}
 .rl-div[hidden]{display:none}
 thead th a,td.best a,.tiebox a{color:var(--brand-ink)}
+.vk{display:block;font-size:12px;font-weight:400;color:var(--muted)}.tr-i .vk,.tkm .vk,.vc .vk,.winner .vk{display:inline;margin-left:6px}
