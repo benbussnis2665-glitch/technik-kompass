@@ -20,6 +20,7 @@ Statische Website aus den Daten des Technik Kompass. Jede Rangliste, jedes Gerä
 | `tools/visuals.js` | Erzeugt `assets/gen/` (braucht Playwright mit Chromium) |
 | `tools/app_shell.py` | Passt `/app/` beim Bauen an die Hauptseite an: Kopfzeile, Farben, Gleichstand, vergangene Termine. `src/original.html` bleibt unverändert |
 | `tools/app_berater.py` | Gehört zu `app_shell.py`: ein Preis pro Gerät, vorläufige Wertungen und der Berater in `/app/` |
+| `tools/app_lazy.py` | Teilt `/app/` in Startseite, `app.js`, `3d.js` und Daten je Bereich (`d/*.json`). Der Berater lädt nur den gewählten Bereich, alles andere bei Bedarf |
 | `tools/datenlage.py` | Anteil Messwerte, Tests, Schätzungen, Regel „Vorläufige Wertung“, Abweichung von Tests, Import-Preis, UVP- und Speicher-Hinweis |
 | `tools/veraltet.py` | Regeln und Liste für vergangene Termine und Preise älter als 30 Tage |
 | `tools/build.py` | Baut alles nach `dist/` |

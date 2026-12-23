@@ -14,7 +14,7 @@ DATA, SCORES, CFG, LINKS, TIKTOK = J("src/data.json"), J("src/scores.json"), J("
 CALC = J("src/calc.json")
 DIST = os.path.join(ROOT, "dist")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-import veraltet, app_shell, datenlage
+import veraltet, app_shell, app_lazy, datenlage
 TODAY = datetime.datetime.now(zoneinfo.ZoneInfo("Europe/Berlin")).date()  # auch der Neujahrslauf zählt nach deutscher Zeit
 # Stand kommt als JJJJ-MM-TT oder TT.MM.JJJJ, angezeigt und gerechnet wird mit TT.MM.JJJJ
 CFG["updated"] = re.sub(r"^(\d{4})-(\d{2})-(\d{2})$", r"\3.\2.\1", CFG["updated"])
@@ -495,7 +495,7 @@ def build_group(g):
 <details class="box"><summary>Alle Teilnoten als Tabelle</summary><div><p class="small muted">Teilnoten von 1 bis 10. Die Gesamtpunkte gewichten sie wie unter „So wird gewertet“.</p>{table}</div></details></section>
 {uses}
 {('<section class="sec wrap" id="vergleiche"><div class="sec-h"><div><h2>Beliebte Vergleiche</h2><p>Die Top-Geräte im direkten Duell.</p></div></div><div class="chips">' + ''.join(duels) + '</div></section>') if duels else ''}
-<section class="sec wrap" id="methode"><div class="sec-h"><div><h2>So wird gewertet</h2><p>Feste Kategorien mit festen Gewichten. <a href="/methode/">Mehr zur Formel</a> · <a href="/app/">Gewichtung selbst einstellen</a></p></div></div><div class="method">{method}</div>
+<section class="sec wrap" id="methode"><div class="sec-h"><div><h2>So wird gewertet</h2><p>Feste Kategorien mit festen Gewichten. <a href="/methode/">Mehr zur Formel</a> · <a href="/app/#{g["id"]}">Gewichtung selbst einstellen</a></p></div></div><div class="method">{method}</div>
 {('<details class="box"><summary>Hinweise zur Rangliste</summary><div><ul class="notes">' + notes + '</ul></div></details>') if notes else ''}
 {('<details class="box"><summary>Quellen</summary><div><ul class="notes">' + srcs + '</ul></div></details>') if srcs else ''}</section>
 {('<section class="sec wrap"><div class="sec-h"><h2>Mehr ' + e(s['n']) + '</h2></div><div class="chips">' + ''.join(f'<a href="{x["_url"]}">{e(gtitle(x))}</a>' for x in others) + '</div></section>') if others else ''}
@@ -789,7 +789,7 @@ def alt_card(g, p, label):
             f'<small>{e(p.get("s", ""))}</small><span>{price_line(p)}</span></span>{sc(p)}</a>')
 
 def build_tiktok():
-    items, seen = [], set()
+    items, seen = [], {it["id"] for it in TIKTOK}  # diese Kennungen trägt schon die Karte selbst
     for it in TIKTOK:
         g = GBYID[it["group"]]
         p = next(x for x in g["products"] if x["n"] == it["product"])
@@ -900,13 +900,12 @@ def main():
     for f in ("favicon.ico", "apple-touch-icon.png"): shutil.move(os.path.join(DIST, "assets", f), os.path.join(DIST, f))  # Browser suchen sie im Hauptordner
     # Interaktive Original-Seite als /app/
     app = open(os.path.join(ROOT, "src/original.html"), encoding="utf-8").read()
-    app = app.replace('<meta charset=utf8>', f'<meta charset=utf8><meta name="robots" content="noindex"><link rel="canonical" href="{DOMAIN}/"><link rel="icon" href="/assets/icon.svg" type="image/svg+xml">', 1)
+    app = app.replace('<meta charset=utf8>', f'<meta charset=utf8><meta name="robots" content="noindex"><link rel="canonical" href="{DOMAIN}/"><link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/assets/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><script>try{{var t=JSON.parse(localStorage.getItem("tk-theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}}catch(e){{}}</script>', 1)
     app = app_shell.apply(app, DATA, CSS_V, HONEST, IMPORTS)
     i = app.rfind('</body>'); app = app[:i] + f'<script src="/assets/suche.js?v={CSS_V}" defer></script><script src="/assets/fx.js?v={CSS_V}" defer></script>' + app[i:]
     if CF_BEACON:
         i = app.rfind('</body>'); app = app[:i] + CF_BEACON + app[i:]
-    os.makedirs(os.path.join(DIST, "app"))
-    open(os.path.join(DIST, "app/index.html"), "w", encoding="utf-8").write(app)
+    app_lazy.write(app, os.path.join(DIST, "app"))
     # Dreh-Videos der Top-Handys (Kopie aus dem Artifact), sonst 404 unter /app/assets/video/
     vsrc = os.path.join(ROOT, "src/app-video")
     if os.path.isdir(vsrc):

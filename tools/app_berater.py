@@ -5,8 +5,7 @@ das abbricht, wenn eine Stelle nicht genau einmal vorkommt.
 """
 
 # Datenlage: Anteile Messwert/Test/Schätzung, vorläufig ja/nein, komplett geschätzte Kategorien. Berechnet in tools/datenlage.py
-DATA_JS = r"""const DLX=__DL__,DLWHY=__WHY__;
-const dlx=(g,i)=>(DLX[g.id]||[])[i]||[0,0,0,0,0,[],0,1];
+DATA_JS = r"""const dlx=(g,i)=>(g.dl||[])[i]||[0,0,0,0,0,[],0,1];
 /* Test beim Gerät verlinkt? Nur dann darf es „Testsieger“ heißen */
 const linkedT=(g,i)=>!!dlx(g,i)[7];
 const prov=(g,i)=>!!dlx(g,i)[3];
@@ -51,7 +50,7 @@ LISTS = [
     ('<br>Platz ${rank} von ${RKN}${tieR<rank?', '<br>${prov(g,i)?\'<span class="pvx">Vorläufige Wertung</span>, ohne festen Platz\':`Platz ${rank} von ${RKN}`}${!prov(g,i)&&tieR<rank?'),
     ('gleichauf mit Platz ${tieR}</span>`:""}</span></div>', 'gleichauf mit Platz ${tieR}</span>`:""}${dlHTML(g,i)}</span></div>'),
     ('${imp?\' <span class="muted small">als Import</span>\':p.uvp!=null&&p.mp!=null&&p.uvp>p.mp', '${priceX(p)}${!imp&&p.uvp!=null&&p.mp!=null&&p.uvp>p.mp'),
-    ("${actHTML(g,i)}${alarmHTML(g,i)}${imp?impBox(g,i):\"\"}", "${prov(g,i)?`<div class=\"note\"><b>Vorläufige Wertung.</b> ${esc(DLWHY[g.id+\"|\"+p.n]||\"\")}</div>`:\"\"}${bigHint(p)?`<div class=\"note\"><b>Speicher-Tipp:</b> ${esc(bigHint(p))}</div>`:\"\"}${actHTML(g,i)}${alarmHTML(g,i)}${imp?impBox(g,i):\"\"}"),
+    ("${actHTML(g,i)}${alarmHTML(g,i)}${imp?impBox(g,i):\"\"}", "${prov(g,i)?`<div class=\"note\"><b>Vorläufige Wertung.</b> ${esc((g.dw||{})[p.n]||\"\")}</div>`:\"\"}${bigHint(p)?`<div class=\"note\"><b>Speicher-Tipp:</b> ${esc(bigHint(p))}</div>`:\"\"}${actHTML(g,i)}${alarmHTML(g,i)}${imp?impBox(g,i):\"\"}"),
     ("<b>${eur(rawPrice(p))}</b></div><div class=\"mn\">Plus ca. 25 %", "<b>${eur(p.cn)}</b></div><div class=\"mn\">Plus ca. 25 %"),
     ("China-Import, voll mitbewertet</b><p>Gleiche Formeln wie bei allen anderen, kann auch Testsieger werden.", "China-Import</b><p>Gleiche Formeln wie bei allen anderen."),
     ('its.map(x=>`Platz ${rankOf(x)} von ${x.g.products.length}<span', 'its.map(x=>`${prov(x.g,x.i)?"Vorläufige Wertung":`Platz ${firmRank(x.g,Rof(x.g).tot,x.i)} von ${firmN(x.g)}`}<span'),
@@ -151,4 +150,71 @@ ADVISOR = [
     ('<div class="pi-r"><span class="num">${it.p!=null?eur(it.p):""}</span>', '<div class="pi-r"><span class="num">${it.p!=null?eur(it.p):""}</span>${it.g&&findP(it.g[0],it.g[1])?priceX(findP(it.g[0],it.g[1]).p)+(prov(findP(it.g[0],it.g[1]).g,findP(it.g[0],it.g[1]).i)?`<span class="impx">vorläufige Wertung</span>`:""):""}'),
     ("Speicher lässt sich bei Handys nicht erweitern.", "Speicher lässt sich bei den meisten Handys nicht erweitern."),
     ("why.push(c.l+\" ca. \"+eur(cfgP.p)+(fx.eu===0?\" (Import)\":\"\"))", "why.push(c.l+\" ca. \"+eur(cfgP.p)+(fx.eu===0?\" (Import, geschätzt)\":\"\"))"),
+]
+
+# Funde vom 23.12.2026: feste Wertung zuerst, Sortierung, Zurück-Taste, gespeicherte Antworten
+WEB = [
+    # Empfehlung: vorläufige Wertungen nur, wenn im Budget kein passendes Gerät mit fester Wertung bleibt
+    ("if(!inB.length)inB=C.filter(c=>c.price<=B*1.05);inB=floorL(inB);",
+     "if(!inB.length)inB=C.filter(c=>c.price<=B*1.05);{const f=inB.filter(c=>!provC(c));if(f.length)inB=f}inB=floorL(inB);"),
+    ("let PICK=null;\n", """let PICK=null;
+/* Teile eines Vorschlags mit vorläufiger Wertung */
+const partsOf=c=>c.g&&c.i!=null?[{g:c.g,i:c.i}]:(c.items||[]).map(x=>x.g&&findP(x.g[0],x.g[1])).filter(Boolean);
+const provL=c=>partsOf(c).filter(x=>prov(x.g,x.i));
+const provC=c=>provL(c).length>0;
+const provNote=c=>{const L=provL(c);return L.length?`<div class="note pvw"><b>Vorläufige Wertung${L.length>1||partsOf(c).length>1?": "+L.map(x=>esc(x.g.products[x.i].n)).join(", "):""}.</b> ${esc((L[0].g.dw||{})[L[0].g.products[L[0].i].n]||"")} ${PICK&&PICK.C.some(x=>!provC(x))?"In deinem Budget gibt es kein passendes Gerät mit fester Wertung.":"In dieser Kategorie gibt es noch keine festen Wertungen."}</div>`:""};
+"""),
+    ('</div>\n    <ul class="pkg-items">', '</div>${kind==="emp"?provNote(c):""}\n    <ul class="pkg-items">'),
+    ("    if(mf)return lead+`", "    if(provC(f)&&!provC(e))return lead+`${name(f)} hat nur eine vorläufige Wertung. ${((provL(f)[0].g.dw||{})[provL(f)[0].g.products[provL(f)[0].i].n])||\"\"} Empfohlen wird zuerst ein Gerät mit fester Wertung.`;\n    if(mf)return lead+`"),
+    # Gerätefinder: feste Wertungen und lieferbare Geräte zuerst
+    ('res.sort((a,b)=>sort==="price"?((priceOf', 'res.sort((a,b)=>sort==="price"||sort==="value"?(goneP(g.products[a.i])-goneP(g.products[b.i]))||sortV(a,b):(prov(g,a.i)-prov(g,b.i))||sortV(a,b));\n  function sortV(a,b){return sort==="price"?((priceOf'),
+    (':(R.tot[b.i]-R.tot[a.i]));\n  const sel=(id,lab,opts,val)', ':(R.tot[b.i]-R.tot[a.i])}\n  const sel=(id,lab,opts,val)'),
+    # Ranglisten: vorläufige Wertungen erst auf Wunsch
+    ("const ok=g.products.map((_,i)=>passes(g,i,maxP,filt));", "const okA=g.products.map((_,i)=>passes(g,i,maxP,filt));const pvO=!st.sv&&firmN(g)>0;const pvH=i=>pvO&&prov(g,i);const ok=okA.map((v,i)=>v&&!pvH(i));pvNote(g,okA.filter((v,i)=>v&&prov(g,i)).length);"),
+    ("sort((a,b)=>(ok[b]-ok[a])||(prov(g,a)-prov(g,b))||(K[b]-K[a]));", "sort((a,b)=>(pvH(a)-pvH(b))||(ok[b]-ok[a])||(prov(g,a)-prov(g,b))||(K[b]-K[a]));"),
+    ('row.classList.toggle("out",!ok[i]);', 'row.classList.toggle("out",!ok[i]);row.classList.toggle("pvh",pvH(i));'),
+    ("const hid=g.products.length-15;", "const allN=g.products.filter((_,i)=>!pvH(i)).length,hid=allN-15;"),
+    ("Alle ${g.products.length} anzeigen</button>", "Alle ${allN} anzeigen</button>"),
+    ('<div class="tie" id="tie" hidden></div>', '<div class="tie" id="tie" hidden></div><div class="pvn" id="pvn" role="status" hidden></div>'),
+    ("function update(g,animate){\n", """/* Hinweis über der Liste: wie viele vorläufige Wertungen ausgeblendet sind */
+function pvNote(g,n){const b=$("#pvn");if(!b)return;b.hidden=!n||!firmN(g);if(b.hidden)return;b.innerHTML=`<span>${n===1?"1 vorläufige Wertung":n+" vorläufige Wertungen"} ${st.sv?"eingeblendet":"ausgeblendet"}.</span> <button type="button" class="btn ghost sm">${st.sv?"Ausblenden":"Anzeigen"}</button>`;b.querySelector("button").addEventListener("click",()=>{st.sv=!st.sv;update(g,false);const x=$("#pvn button");if(x)x.focus()})}
+function update(g,animate){
+"""),
+    # Antworten nur bis zum Schließen des Tabs merken (steht so im Datenschutz)
+    ('st.advA=store.get("tk-adv",{});', 'const sess={get(k,d){try{const v=sessionStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{sessionStorage.setItem(k,JSON.stringify(v))}catch(e){}}};try{localStorage.removeItem("tk-adv");localStorage.removeItem("tk-lastadv")}catch(e){}\nst.advA=sess.get("tk-adv",{});'),
+    ('store.set("tk-adv",st.advA)', 'sess.set("tk-adv",st.advA)'),
+    ('store.set("tk-lastadv",', 'sess.set("tk-lastadv",'),
+    ('store.get("tk-lastadv",null)', 'sess.get("tk-lastadv",null)'),
+    # Farbe der Browserleiste folgt der gewählten Darstellung
+    ('else r.dataset.theme=st.theme}', 'else r.dataset.theme=st.theme;const d=st.theme==="dark"||st.theme==="auto"&&matchMedia("(prefers-color-scheme:dark)").matches;document.querySelectorAll("meta[name=theme-color]").forEach(m=>{m.content=d?"#0a0f1a":"#ffffff"})}\naddEventListener("storage",e=>{if(e.key==="tk-theme"){st.theme=store.get("tk-theme","auto");applyTheme();if(typeof thIcon==="function")thIcon()}});'),
+    (";window.__tk=function(c){return eval(c)};", r"""/* ---------- Zurück-Taste und Neuladen im Berater ----------
+   Jede Frage ist ein eigener Schritt im Browserverlauf. Im Verlauf steht nur die Position, die Antworten liegen in sessionStorage. */
+(function(){
+  const KEY="tk-quiz";let pop=false,skip=0,hold=false;
+  const pos=()=>[Q.classic?1:0,Q.sec||"",Q.step,Q.adv?Q.adv.i:""].join("|");
+  const all=()=>sess.get(KEY,{});
+  const save=()=>{const S=all();S[Q.sec||""]=Q;sess.set(KEY,S)};
+  const _rq=renderQuiz;
+  renderQuiz=function(){const r=_rq.apply(this,arguments);if(hold||st.view!=="test"||!Q)return r;
+    const k=pos(),s=history.state&&history.state.tkq;save();
+    try{
+      if(pop||!s)history.replaceState({tkq:{k,n:s?s.n:0,p:s?s.p:null}},"");
+      else if(s.k!==k){if(Q.dir<0&&s.p===k){skip++;history.back()}else history.pushState({tkq:{k,n:s.n+1,p:s.k}},"","#test")}
+    }catch(e){}
+    return r};
+  /* stellt eine Position aus dem Verlauf wieder her, mit den Antworten von jetzt oder aus sessionStorage */
+  function restore(s,dir){const [c,sec,step,i]=s.k.split("|");
+    const set=()=>{hold=false;if(sec&&(!Q||Q.sec!==sec||!!Q.classic!==(c==="1"))){const q=all()[sec];newQuiz();if(q)Object.assign(Q,q);Q.sec=sec;Q.classic=c==="1"}
+      if(!Q)newQuiz();Q.step=+step;Q.dir=dir;if(i!==""){if(!Q.adv)Q.adv={id:sec,i:0,A:{},path:null};Q.adv.i=+i}
+      pop=true;try{if(st.view!=="test")go("test",false);else renderQuiz()}finally{pop=false}};
+    if(sec){hold=true;needSec(sec).then(set).catch(e=>{hold=false;loadErr(e)})}else set()}
+  let cur=0;const n0=()=>{const s=history.state&&history.state.tkq;return s?s.n:cur};
+  addEventListener("popstate",e=>{const s=e.state&&e.state.tkq,was=cur;cur=n0();if(skip){skip--;return}if(!s)return;
+    if($("#drawer").classList.contains("show")&&s.n<was){closeDrawer();skip++;history.forward();return}
+    restore(s,s.n<was?-1:1)});
+  {const _p=history.pushState.bind(history),_r=history.replaceState.bind(history);history.pushState=(...a)=>{_p(...a);cur=n0()};history.replaceState=(...a)=>{_r(...a);cur=n0()}}
+  const s0=history.state&&history.state.tkq;cur=n0();
+  if(st.view==="test"&&s0&&s0.k.split("|")[1]&&!/^#b=/.test(location.hash))restore(s0,1);
+})();
+;window.__tk=function(c){return eval(c)};"""),
 ]

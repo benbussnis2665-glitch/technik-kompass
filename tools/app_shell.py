@@ -4,11 +4,12 @@ src/original.html bleibt unverändert, weil der Pflegelauf sie aus dem Artifact 
 Jede Ersetzung sucht eine exakte Stelle. Fehlt sie, bricht der Build ab, statt still die alte Fassung auszuliefern.
 Reihenfolge: Kopfzeile, Farben und Schrift, Gleichstand, vergangene Termine, Datenlage und Preise, Berater, Texte.
 """
-import json
+import json, re
 import datenlage, veraltet
-from app_berater import DATA_JS, LISTS, ADVISOR
+from app_berater import DATA_JS, LISTS, ADVISOR, WEB
 
 TIE = "Gleichauf an der Spitze"
+DATA_TAG = '<script type="application/json" id="ranking-data">'
 
 HEADER_OLD_START = '<header class="bar">\n  <div class="bar-in">\n    <button class="logo"'
 HEADER = '''<header class="bar">
@@ -24,9 +25,9 @@ CSS = '''
 /* ==== Technik Kompass: Marke der Hauptseite (aus tools/app_shell.py) ==== */
 :root{
   --f:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",system-ui,sans-serif;--fd:var(--f);
-  --bg:#fff;--card:#f5f7fa;--card-2:#eef1f6;--ink:#0d1526;--muted:#5d677a;--faint:#5d677a;--line:#e3e7ee;--edge:#e3e7ee;
-  --blue:#1f5eff;--btn:#1f5eff;--btn-h:#1647c4;--blue-soft:#eef3ff;--best:#eef3ff;--hdr:rgba(255,255,255,.9);--glass-line:#e3e7ee;
-  --a1:#08703d;--a2:#3f6e0a;--a3:#8a5200;--a4:#b02e25;--t1:#08703d;--t2:#3f6e0a;--t3:#8a5200;--t4:#b02e25;--track:#eef1f6;
+  --bg:#fff;--card:#fff;--card-2:#eef1f6;--ink:#0d1526;--muted:#5d677a;--faint:#5d677a;--line:#e3e7ee;--edge:#e3e7ee;
+  --blue:#1647c4;--btn:#1f5eff;--btn-h:#1647c4;--blue-soft:#eef3ff;--best:#eef3ff;--hdr:rgba(255,255,255,.9);--glass-line:#e3e7ee;
+  --a1:#08703d;--a2:#3f6e0a;--a3:#8a5200;--a4:#b02e25;--t1:#08703d;--t2:#3f6e0a;--t3:#8a5200;--t4:#b02e25;--track:#eef1f6;--err:#b42318;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){__DARK__}}
 :root[data-theme="dark"]{__DARK__}
@@ -41,8 +42,8 @@ a.logo i img{display:block;filter:brightness(0) invert(1)}
 .bar-in .search input{height:44px;border:1px solid var(--line);border-radius:999px;padding:0 16px 0 44px;font-size:15px}
 .bar-in .search input:focus{border-color:var(--blue);box-shadow:0 0 0 4px var(--blue-soft)}
 .bar-in .search svg{left:16px}
-.testbtn{height:44px;padding:0 18px;font-size:15px;font-weight:600;background:var(--ink);color:var(--bg);flex:none}
-.testbtn:hover{background:var(--ink);opacity:.88}
+.testbtn{height:44px;padding:0 18px;font-size:15px;font-weight:600;background:var(--btn);color:#fff;flex:none}
+.testbtn:hover{background:var(--btn-h)}
 .testbtn[aria-pressed="true"]{background:var(--btn);color:#fff}
 .vt[aria-selected="true"]{opacity:1;font-weight:600;color:var(--ink)}
 .rr .rk{text-align:center}
@@ -57,8 +58,24 @@ nav.nav{padding:0 24px;border-top:1px solid var(--line);max-width:none}
 h1{font-weight:750;letter-spacing:-.035em}h2,h3{letter-spacing:-.02em}
 .swipehint2{opacity:1!important}.xpi{background:var(--btn)!important;color:#fff!important}.rr .rk{color:var(--ink)!important}
 .st-past{background:var(--card-2);color:var(--muted)}
-.dlx{display:block;margin-top:2px;font-size:12px;line-height:1.4;color:var(--muted);font-weight:400}.dlx i{font-style:normal;white-space:nowrap}.dlx i:not(:last-child)::after{content:"·";margin-left:4px}.pod .dlx{white-space:normal}.rr .pold{white-space:normal}.rr .dlx{font-size:11px}.rr .dlx i{display:block}.rr .dlx i:not(:last-child)::after{content:none}.dlx .g,.pvx{color:var(--a3)}.pvx{font-weight:600}
-.rr .rk.pvr{font-size:10px;line-height:1.2;color:var(--muted)}.t5why{margin:10px 0 0;padding:10px 14px;border-radius:12px;background:var(--blue-soft);font-size:14.5px;line-height:1.5}
+.dlx{display:block;margin-top:2px;font-size:12px;line-height:1.4;color:var(--muted);font-weight:400}.dlx i{font-style:normal;white-space:nowrap}.dlx i:not(:last-child)::after{content:"·";margin-left:4px}.pod .dlx{white-space:normal}.rr .pold{white-space:normal}.rr .dlx i{display:block}.rr .dlx i:not(:last-child)::after{content:none}.dlx .g,.pvx{color:var(--a3)}.pvx{font-weight:600}
+.rr .rk.pvr{font-size:12px;line-height:1.2;color:var(--muted)}.t5why{margin:10px 0 0;padding:10px 14px;border-radius:12px;background:var(--blue-soft);font-size:14.5px;line-height:1.5}
+/* Farbtabelle vom 23.12.2026: weiße Karten mit Rand, Blau nur für Hauptbutton und Links */
+.search input,.devbtn,.thbtn,.btn.ghost,.hero-s,.card,.vtabs,.pod,.chip,.panel,.rlist,.mcard,.tbox,details.acc,.use,.adv,.dtabs,.pd-hero,.pricebox,.spec,.mv .it,.opt,.qc,.winner,.mini,.pu,.howto div,.nx,details.ng,.nw,.needs,.pkg,.hkg details,.cmpw,.lin,.dqbox,.amp,.alb,.extl,.accr,.fyou.empty,.fyc,.fdbox,.fdres,.aa,.expr,.wl,.mg,.mgm,.t5,.blc,.mgt,.pd-hero2,.d6,.szw,.drop,.cal,.deph>div,.vidr,.pollc,.pollnew,.lrc,.lraz,.altr,.pkc,.plr,.dqd2,.cyr div,footer .about,.empty,.note,.an{border:1px solid var(--line)}
+.results button:hover,.results button.sel,.cbo:hover,.cbo.sel,.mgt:hover{background:var(--card-2)}
+.pkg-emp{border:2px solid var(--btn);background:var(--card);box-shadow:none}
+.btn:hover{background:var(--btn-h)}.btn.ghost:hover{background:var(--card-2)}
+main p a,main li a,main .note a,.db p a,.db li a,footer a,.lderr a{text-decoration:underline;text-underline-offset:2px}.nlx,a.logo{text-decoration:none}
+.nl[aria-current="true"]{color:var(--ink)}.nbar{background:var(--ink)}
+.pvw{margin:10px 0 0;border-color:var(--a3)}.pvw b{color:var(--a3)}.rr.pvh{display:none}
+.rr .dlx,.rr .dlx i{white-space:normal;overflow-wrap:anywhere}.rr .nm,.blp .nm{white-space:normal;overflow:visible;text-overflow:clip}.pkg-ob{color:var(--a4)}
+@media (max-width:400px){.bbar{padding-left:4px;padding-right:4px}.bn{min-width:0;padding-left:0;padding-right:0;letter-spacing:-.01em}}
+.pvn{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:14.5px;color:var(--muted)}
+.tkload{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);z-index:80;max-width:calc(100vw - 32px);padding:10px 18px;border-radius:14px;background:var(--ink);color:var(--bg);font-size:14.5px;opacity:0;visibility:hidden;transition:opacity .2s,transform .2s,visibility .2s}.tkload.on{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.tkload.err{background:var(--card);color:var(--err);border:1px solid var(--err)}.lderr{color:var(--err);font-size:16px}
+.wait{opacity:.6;cursor:progress}
+/* Platz freihalten, damit beim Laden nichts springt */
+main{min-height:100vh}nav.nav{min-height:46px}.ldw{display:grid;place-items:center;align-content:center;gap:14px;min-height:60vh;color:var(--muted)}.ldw span{width:28px;height:28px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--btn);animation:ldw 1s linear infinite}@keyframes ldw{to{transform:rotate(1turn)}}@media (prefers-reduced-motion:reduce){.ldw span{animation:none}}
 .oldx,.impx,.ovx,.vkx{display:block;font-size:12px;font-weight:500;color:var(--muted)}.impx{color:var(--a3)}.ovx{color:var(--a4)}
 .tieb b{display:block}.tieb .tn{display:block;margin-top:2px;color:var(--ink)}
 @media (max-width:760px){
@@ -72,8 +89,8 @@ h1{font-weight:750;letter-spacing:-.035em}h2,h3{letter-spacing:-.02em}
 }
 '''
 DARK = ('--bg:#0a0f1a;--card:#131b2b;--card-2:#1d2740;--surf:#1d2740;--sheet:#131b2b;--ink:#f3f6fb;--muted:#a9b4c8;--faint:#8f9bb1;'
-        '--line:#26314a;--edge:#26314a;--blue:#6d9bff;--btn:#1f5eff;--btn-h:#3f75ff;--blue-soft:#14264f;--best:#14264f;--hdr:rgba(10,15,26,.88);'
-        '--glass-line:#26314a;--track:#26314a;--a1:#34c98a;--a2:#9ccc5a;--a3:#f0b04a;--a4:#ff8a80;--t1:#34c98a;--t2:#9ccc5a;--t3:#f0b04a;--t4:#ff8a80')
+        '--line:#26314a;--edge:#26314a;--blue:#9dbbff;--btn:#1f5eff;--btn-h:#1647c4;--blue-soft:#14264f;--best:#14264f;--hdr:rgba(10,15,26,.88);'
+        '--glass-line:#26314a;--track:#26314a;--a1:#34c98a;--a2:#9ccc5a;--a3:#f0b04a;--a4:#ff8a80;--t1:#34c98a;--t2:#9ccc5a;--t3:#f0b04a;--t4:#ff8a80;--err:#ff9b8f')
 
 # Gleichstand: unter 1 Punkt Abstand gibt es keinen alleinigen Testsieger
 SEAL_OLD = 'put(w,g.cats.some((c,ci)=>isEst(g,ci,w))?"Testsieger (vorläufig)":R.tot[w]-second<1?"Testsieger (knapp)":"Testsieger")}put(top(plScores(g,R.tot)),"Preis-Leistungs-Sieger");'
@@ -108,8 +125,19 @@ def apply(app, DATA, css_v, honest, imports):
     sub('stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`;\n  $("#bbar")', 'stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><a class="nlx" href="/">Zu den Ranglisten →</a>`;\n  $("#bbar")')
 
     # Farben und Schrift
-    i = app.find("</style>", app.find('<style id="tk-style">'))
+    h = app.find('<style id="tk-style">'); i = app.find("</style>", h)
+    # Schrift mindestens 12 px, Flächen im Blau des Hauptbuttons (das Link-Blau ist im Dunkelmodus zu hell für weiße Schrift)
+    css = re.sub(r"font-size:(?:8|9|10|11)(?:\.\d+)?px", "font-size:12px", app[h:i])
+    # Graue Flächen des Dunkelmodus in den Farben der Hauptseite
+    for old, new in {"#1c1c1e": "#131b2b", "#161617": "#131b2b", "#1d1d22": "#131b2b", "#2c2c2e": "#1d2740", "#232326": "#1d2740", "#3a3a3c": "#26314a", "#35353c": "#26314a", "#38383a": "#26314a"}.items():
+        css = css.replace(old, new)
+    app = app[:h] + css.replace("background:var(--blue)", "background:var(--btn)") + app[i:]
+    i = app.find("</style>", h)
     app = app[:i] + CSS.replace("__DARK__", DARK) + app[i:]
+
+    # Farbe der Browserleiste, Beschreibung mit höchstens 160 Zeichen
+    sub('<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">', '<meta name="theme-color" content="#0a0f1a" media="(prefers-color-scheme: dark)">')
+    app = re.sub(r'<meta name="description" content="[^"]*">', '<meta name="description" content="Beantworte ein paar kurze Fragen und bekomm drei passende Geräte mit Begründung, Preis und offenem Rechenweg.">', app, count=1)
 
     # Gleichstand
     sub(SEAL_OLD, SEAL_NEW)
@@ -132,12 +160,12 @@ def apply(app, DATA, css_v, honest, imports):
             x = (p.get("lin") or {}).get("next")
             d = veraltet.news_end_iso(x) if x else None
             if d: nxt[g["id"] + "|" + p["n"]] = d
-    js = lambda o: json.dumps(o, ensure_ascii=False).replace("</", "<\\/")
     sub('const DATA=JSON.parse(document.getElementById("ranking-data").textContent);',
         'const DATA=JSON.parse(document.getElementById("ranking-data").textContent);\n'
-        f'{{const E={js(end)},X={js(nxt)};const d=new Date(),t=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);\n'
-        '(DATA.news||[]).forEach(n=>{if(E[n.id]&&E[n.id]<t)n.st="vorbei"});\n'
-        'DATA.groups.forEach(g=>g.products.forEach(p=>{const e=X[g.id+"|"+p.n];if(e&&e<t)p.lin.next.st="vorbei"}))}')
+        'const TODAY_L=(()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)})();\n'
+        'const prepN=L=>L.forEach(n=>{if(n.ende&&n.ende<TODAY_L)n.st="vorbei"});\n'
+        'const prepG=L=>L.forEach(g=>g.products.forEach(p=>{const x=p.lin&&p.lin.next;if(x&&x.ende&&x.ende<TODAY_L)x.st="vorbei"}));\n'
+        'prepN(DATA.news||[]);prepG(DATA.groups);')
     sub('geruecht:["Gerücht","st-ger"]};', f'geruecht:["Gerücht","st-ger"],vorbei:["{veraltet.PAST}","st-past"]}};')
     sub('all.filter(n=>n.st!=="neu"&&(', 'all.filter(n=>n.st!=="neu"&&n.st!=="vorbei"&&(')
     sub('rest.filter(n=>!r(n))],', 'rest.filter(n=>!r(n)&&n.st!=="vorbei")],')
@@ -148,8 +176,20 @@ def apply(app, DATA, css_v, honest, imports):
     # Datenlage und Preise: Anteile in Gerätereihenfolge, Import-Geräte mit geschätztem Endpreis
     dl = {g["id"]: [[*p["_dl"]["pct"][:3], int(p["_dl"]["prov"]), int(p["_dl"]["unk"]), [g["_cats"].index(c) for c in p["_dl"]["full"]], p["_dl"]["pct"][3], int(p["_dl"]["linked"])] for p in g["products"]] for g in DATA["groups"]}
     why = {g["id"] + "|" + p["n"]: datenlage.why_prov(p["_dl"]) for g in DATA["groups"] for p in g["products"] if p["_prov"]}
-    sub('function avail(){return true}', DATA_JS.replace("__DL__", js(dl)).replace("__WHY__", js(why)))
-    sub("DATA.groups.forEach(g=>g.products.forEach(p=>{const e=X[g.id+", f"const M={js(imports)};DATA.groups.forEach(g=>g.products.forEach(p=>{{const m=M[g.id+\"|\"+p.n];if(m)Object.assign(p,m)}}));\nDATA.groups.forEach(g=>g.products.forEach(p=>{{const e=X[g.id+")
+    sub('function avail(){return true}', DATA_JS)
+    # Alles, was der Build berechnet, kommt in die Daten: Datenlage je Gerät (dl, dw), Importpreise, Enddaten (ende)
+    a = app.index(DATA_TAG) + len(DATA_TAG); b = app.index("</script>", a)
+    D = json.loads(app[a:b])
+    for n in D.get("news", []):
+        if n["id"] in end: n["ende"] = end[n["id"]]
+    for g in D["groups"]:
+        g["dl"] = dl[g["id"]]
+        g["dw"] = {p["n"]: w for p in g["products"] if (w := why.get(g["id"] + "|" + p["n"]))}
+        for p in g["products"]:
+            k = g["id"] + "|" + p["n"]
+            p.update(imports.get(k, {}))
+            if k in nxt: p["lin"]["next"]["ende"] = nxt[k]
+    app = app[:a] + json.dumps(D, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/") + app[b:]
     sub("const IMPX=1.25;", "const IMPX=1; /* Aufschlag steckt schon in mp, cfg und ph, siehe tools/datenlage.py */")
     for old, new in LISTS: sub(old, new)
     for old, new in ADVISOR: sub(old, new)
@@ -175,6 +215,9 @@ def apply(app, DATA, css_v, honest, imports):
     sub('Wähl das ähnlichste Gerät oder schreib es auf die Wunschliste.', 'Wähl das ähnlichste Gerät.')
     sub('Versuch ein anderes Wort oder schreib es auf die Wunschliste.', 'Versuch ein anderes Wort.')
     sub('Über „Gerät fehlt? Wunschliste“ kannst du Hinweise hinterlassen.', 'Schreib an die Adresse im <a href="/impressum/">Impressum</a>.')
+
+    # Funde vom 23.12.2026, nach „Feste Wertungen zuerst“
+    for old, new in WEB: sub(old, new)
 
     # Gleiche Suche wie auf der Hauptseite (assets/suche.js), die alte bleibt als Reserve
     sub('function smartHits0(q){\n', 'let TKI=null;\nfunction smartHits0(q){\n'
