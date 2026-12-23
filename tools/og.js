@@ -17,5 +17,13 @@ const html = (title, sub, img) => `<body style="margin:0;width:1200px;height:630
   const shot = async (name, ...a) => { await p.setContent(html(...a)); await p.waitForTimeout(120); await p.screenshot({ path: path.join(out, name + ".jpg"), type: "jpeg", quality: 86 }); };
   for (const s of data.sections) await shot(s.id, s.n, "Ranglisten mit offenem Rechenweg", vis.sections[s.id] && uri(vis.sections[s.id], "image/webp"));
   await shot("start", "Finde das Gerät, das zu dir passt.", "Unabhängige Ranglisten mit offenem Rechenweg", vis.sections.handys && uri(vis.sections.handys, "image/webp"));
+  /* App-Symbol und favicon.ico (ein PNG im ICO-Rahmen). Der Build legt beide in den Hauptordner der Website. */
+  const icon = async (size, round) => { await p.setViewportSize({ width: size, height: size });
+    await p.setContent(`<body style="margin:0;background:transparent"><div style="width:${size}px;height:${size}px;border-radius:${round ? size * .24 : 0}px;display:grid;place-items:center;background:linear-gradient(135deg,#1f5eff,#5b8cff 60%,#00b3a4)"><img src="${uri("icon.svg", "image/svg+xml")}" style="width:${size * (round ? .72 : .62)}px;filter:brightness(0) invert(1)"></div></body>`);
+    await p.waitForTimeout(120); return p.screenshot({ omitBackground: true }); };
+  fs.writeFileSync(path.join(root, "assets/apple-touch-icon.png"), await icon(180, false));
+  const png = await icon(32, true), h = Buffer.alloc(22);
+  h.writeUInt16LE(1, 2); h.writeUInt16LE(1, 4); h[6] = 32; h[7] = 32; h.writeUInt16LE(1, 10); h.writeUInt16LE(32, 12); h.writeUInt32LE(png.length, 14); h.writeUInt32LE(22, 18);
+  fs.writeFileSync(path.join(root, "assets/favicon.ico"), Buffer.concat([h, png]));
   await b.close();
 })();

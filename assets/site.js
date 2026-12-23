@@ -77,8 +77,8 @@ $$(".srch").forEach(function(box){
   var inp=$("input",box),res=$(".srch-res",box),sel=-1,items=[];
   function close(){box.classList.remove("open");inp.setAttribute("aria-expanded","false");inp.removeAttribute("aria-activedescendant");sel=-1}
   function render(q){if(!q.trim()){close();return}
-    items=window.TKSuche(q,IDX).slice(0,8);sel=-1;
-    res.innerHTML=items.length?items.map(function(x,i){return '<a class="sr-i" role="option" aria-selected="false" id="sr'+i+'" href="'+x.u+'"><span class="th">'+(x.i?'<img src="'+x.i+'" alt="" loading="lazy">':'')+'</span><span><b>'+esc(x.n)+'</b><small>'+esc(x.g)+(x.r?' · Platz '+x.r:' · vorläufig')+(x.x?' · nicht lieferbar':'')+'</small></span><span class="sc sm t'+tier(x.s)+'">'+Math.round(x.s)+(x.v||x.e?'<small title="'+(x.v?'vorläufige Wertung':'teils geschätzt')+'">≈</small>':'')+'</span></a>'}).join("")
+    items=window.TKSuche(q,IDX,true).slice(0,8);sel=-1;
+    res.innerHTML=items.length?items.map(function(x,i){if(x.cat)return '<a class="sr-i" role="option" aria-selected="false" id="sr'+i+'" href="'+x.u+'"><span class="th">'+(x.i?'<img src="'+x.i+'" alt="">':'')+'</span><span><b>'+esc(x.n)+'</b><small>Rangliste mit '+x.k+' Geräten</small></span><span class="go" aria-hidden="true">→</span></a>';return '<a class="sr-i" role="option" aria-selected="false" id="sr'+i+'" href="'+x.u+'"><span class="th">'+(x.i?'<img src="'+x.i+'" alt="" loading="lazy">':'')+'</span><span><b>'+esc(x.n)+'</b><small>'+esc(x.g)+(x.r?' · Platz '+x.r:' · vorläufig')+(x.x?' · nicht lieferbar':'')+'</small></span><span class="sc sm t'+tier(x.s)+'">'+Math.round(x.s)+(x.v||x.e?'<small title="'+(x.v?'vorläufige Wertung':'teils geschätzt')+'">≈</small>':'')+'</span></a>'}).join("")
       :'<div class="sr-none">Nichts gefunden. Versuch es mit einer Marke, zum Beispiel „Samsung“ oder „Sony“.</div>';
     box.classList.add("open");inp.setAttribute("aria-expanded","true");inp.removeAttribute("aria-activedescendant")}
   inp.addEventListener("focus",function(){loadIdx()});
@@ -89,23 +89,24 @@ $$(".srch").forEach(function(box){
     else if(e.key==="Escape"){inp.value="";close();inp.blur();document.querySelector("header.top").classList.remove("s-open")}});
   document.addEventListener("click",function(e){if(!box.contains(e.target)&&!e.target.closest(".s-btn"))close()});
 });
-var sb=$(".s-btn");if(sb)sb.addEventListener("click",function(){var h=$("header.top");h.classList.toggle("s-open");if(h.classList.contains("s-open")){var i=$(".srch input",h);i.focus()}});
+var sb=$(".s-btn");if(sb)sb.addEventListener("click",function(){var h=$("header.top");h.classList.toggle("s-open");sb.setAttribute("aria-expanded",h.classList.contains("s-open"));if(h.classList.contains("s-open")){var i=$(".srch input",h);i.focus()}});
 document.addEventListener("keydown",function(e){if(e.key==="/"&&!/input|textarea|select/i.test((document.activeElement||{}).tagName||"")){var i=$(".srch input");if(i){e.preventDefault();if(getComputedStyle($(".srch")).display==="none")$("header.top").classList.add("s-open");i.focus()}}});
 
 /* ---------- Rangliste sortieren und filtern ---------- */
 $$("[data-rank]").forEach(function(wrap){
-  var list=$(".rl",wrap),rows=$$(".rr",list),div=$("[data-div]",list),cnt=$("[data-cnt]",wrap),by="score",max=Infinity,firm=false;
-  function apply(anim){var vis=0,old=null;
+  var list=$(".rl",wrap),rows=$$(".rr",list),div=$("[data-div]",list),cnt=$("[data-cnt]",wrap),by="score",max=Infinity,fc=$("[data-firm]",wrap),firm=!!fc,note=$("[data-pvn]",wrap);if(fc)fc.checked=true;
+  function apply(anim){var vis=0,old=null,M=[],pvn=0;
     /* Vorher-Position nur von Zeilen im Bild lesen: Jede weitere Messung kostet bei 200 Geräten spürbar Zeit */
     if(anim===true&&!RED&&list.animate){old=new Map();var H0=window.innerHeight,L=list.children;
       for(var q=0;q<L.length;q++){var o=L[q];if(o.hidden||o.classList.contains("fold"))continue;var y0=o.getBoundingClientRect().top;if(y0>H0)break;if(y0>-200)old.set(o,y0)}}
     rows.forEach(function(r){if(r.classList.contains("rv")||r.classList.contains("wait")){r.classList.remove("rv","wait");r.classList.add("in")}});
     var s=rows.slice().sort(function(a,b){var pa=+a.dataset.p||1e9,pb=+b.dataset.p||1e9;
-      if(by==="price")return pa-pb;if(by==="value")return (+b.dataset.v||0)-(+a.dataset.v||0);return (+a.dataset.r)-(+b.dataset.r)});
+      if(by==="price")return ("gone" in a.dataset)-("gone" in b.dataset)||pa-pb; /* nicht lieferbar immer ans Ende */if(by==="value")return (+b.dataset.v||0)-(+a.dataset.v||0);return (+a.dataset.r)-(+b.dataset.r)});
     var F=document.createDocumentFragment(),pv=0,sm=small();
-    s.forEach(function(r){var p=+r.dataset.p;var ok=(max===Infinity||(p&&p<=max))&&!(firm&&"pv" in r.dataset);r.hidden=!ok;if(ok)vis++;r.classList.toggle("fold",ok&&sm&&!open&&vis>FOLD);
+    s.forEach(function(r){var p=+r.dataset.p;var ok=max===Infinity||(p&&p<=max);if(ok&&"pv" in r.dataset){pvn++;if(firm)ok=false}r.hidden=!ok;if(ok)vis++;r.classList.toggle("fold",ok&&sm&&!open&&vis>FOLD);
       if(div&&by==="score"&&"pv" in r.dataset){if(!pv)F.appendChild(div);if(ok&&!r.classList.contains("fold"))pv++}F.appendChild(r)});
     if(div){div.hidden=!pv;if(by!=="score")F.appendChild(div)}list.appendChild(F);
+    if(note){note.hidden=!pvn;$("span",note).textContent=(pvn===1?"1 vorläufige Wertung ":pvn+" vorläufige Wertungen ")+(firm?"ausgeblendet.":"eingeblendet.");$("button",note).textContent=firm?"Anzeigen":"Ausblenden"}
     var em=$(".empty",wrap);if(em)em.hidden=vis>0;if(cnt)cnt.textContent=vis+" von "+rows.length;
     more.hidden=!small()||vis<=FOLD;more.textContent=open?"Weniger anzeigen":"Alle "+vis+" anzeigen";more.setAttribute("aria-expanded",open);
     /* Zeilen gleiten an ihren neuen Platz. Nur was im Bild ist, wird bewegt. */
@@ -125,7 +126,8 @@ $$("[data-rank]").forEach(function(wrap){
   thumb();window.addEventListener("resize",thumb,{passive:true});
   $$(".seg button",wrap).forEach(function(b){b.addEventListener("click",function(){by=b.dataset.sort;$$(".seg button",wrap).forEach(function(x){x.setAttribute("aria-pressed",x===b)});thumb();apply(true)})});
   var sl=$("select",wrap);if(sl)sl.addEventListener("change",function(){max=sl.value?+sl.value:Infinity;apply(true)});
-  var fc=$("[data-firm]",wrap);if(fc)fc.addEventListener("change",function(){firm=fc.checked;apply(true)});
+  if(fc)fc.addEventListener("change",function(){firm=fc.checked;apply(true)});
+  if(note)$("button",note).addEventListener("click",function(){firm=fc.checked=!firm;apply(true)});
 });
 
 /* ---------- Handy: lange Blöcke kürzen (data-fold = Anzahl, die stehen bleibt) ---------- */
@@ -139,6 +141,19 @@ $$(".pold[data-pd]").forEach(function(el){if(Date.now()-new Date(el.dataset.pd+"
 
 /* Preis-Tipp nur mit Preisen, die höchstens 30 Tage alt sind */
 $$("[data-tipd]").forEach(function(el){if(Date.now()-new Date(el.dataset.tipd+"T00:00:00")>31*864e5)el.textContent="Kein Preis-Tipp: Dafür fehlen Preise, die höchstens 30 Tage alt sind."});
+
+/* Startseite: läuft ein Preis ab, verschwindet er ganz */
+$$("[data-hp]").forEach(function(el){if(Date.now()-new Date(el.dataset.hp+"T00:00:00")>31*864e5){el.textContent="Kein aktueller Preis";el.className="muted"}});
+
+/* ---------- Hell und dunkel umschalten (gleiche Einstellung wie im Berater) ---------- */
+var tb=$(".t-btn"),DQ=window.matchMedia&&matchMedia("(prefers-color-scheme:dark)"),root=document.documentElement;
+function isDark(){var t=root.getAttribute("data-theme");return t?t==="dark":!!(DQ&&DQ.matches)}
+function themeUi(){var d=isDark(),l=d?"Helles Design einschalten":"Dunkles Design einschalten";if(tb){tb.setAttribute("aria-label",l);tb.title=l}
+  if(root.getAttribute("data-theme"))$$("meta[name=theme-color]").forEach(function(m){m.content=d?"#0a0f1a":"#ffffff"})}
+if(tb){tb.addEventListener("click",function(){var t=isDark()?"light":"dark";root.setAttribute("data-theme",t);try{localStorage.setItem("tk-theme",JSON.stringify(t))}catch(e){}themeUi()});themeUi();
+  if(DQ&&DQ.addEventListener)DQ.addEventListener("change",themeUi);
+  window.addEventListener("storage",function(e){if(e.key!=="tk-theme")return;var t=null;try{t=JSON.parse(e.newValue)}catch(_){}if(t==="dark"||t==="light")root.setAttribute("data-theme",t);else root.removeAttribute("data-theme");themeUi()});
+  window.addEventListener("pageshow",function(e){if(!e.persisted)return;try{var t=JSON.parse(localStorage.getItem("tk-theme"));if(t==="dark"||t==="light")root.setAttribute("data-theme",t)}catch(_){}themeUi()})}
 
 /* ---------- News-Kalender (Startseite) ---------- */
 $$("[data-ncal]").forEach(function(box){
