@@ -75,16 +75,16 @@ function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp
 function tier(v){return v>=85?1:v>=70?2:v>=55?3:4}
 $$(".srch").forEach(function(box){
   var inp=$("input",box),res=$(".srch-res",box),sel=-1,items=[];
-  function close(){box.classList.remove("open");sel=-1}
+  function close(){box.classList.remove("open");inp.setAttribute("aria-expanded","false");inp.removeAttribute("aria-activedescendant");sel=-1}
   function render(q){if(!q.trim()){close();return}
     items=window.TKSuche(q,IDX).slice(0,8);sel=-1;
-    res.innerHTML=items.length?items.map(function(x,i){return '<a class="sr-i" role="option" id="sr'+i+'" href="'+x.u+'"><span class="th">'+(x.i?'<img src="'+x.i+'" alt="" loading="lazy">':'')+'</span><span><b>'+esc(x.n)+'</b><small>'+esc(x.g)+(x.r?' · Platz '+x.r:' · vorläufig')+(x.x?' · nicht lieferbar':'')+'</small></span><span class="sc sm t'+tier(x.s)+'">'+Math.round(x.s)+(x.v||x.e?'<small title="'+(x.v?'vorläufige Wertung':'teils geschätzt')+'">≈</small>':'')+'</span></a>'}).join("")
+    res.innerHTML=items.length?items.map(function(x,i){return '<a class="sr-i" role="option" aria-selected="false" id="sr'+i+'" href="'+x.u+'"><span class="th">'+(x.i?'<img src="'+x.i+'" alt="" loading="lazy">':'')+'</span><span><b>'+esc(x.n)+'</b><small>'+esc(x.g)+(x.r?' · Platz '+x.r:' · vorläufig')+(x.x?' · nicht lieferbar':'')+'</small></span><span class="sc sm t'+tier(x.s)+'">'+Math.round(x.s)+(x.v||x.e?'<small title="'+(x.v?'vorläufige Wertung':'teils geschätzt')+'">≈</small>':'')+'</span></a>'}).join("")
       :'<div class="sr-none">Nichts gefunden. Versuch es mit einer Marke, zum Beispiel „Samsung“ oder „Sony“.</div>';
-    box.classList.add("open")}
+    box.classList.add("open");inp.setAttribute("aria-expanded","true");inp.removeAttribute("aria-activedescendant")}
   inp.addEventListener("focus",function(){loadIdx()});
   inp.addEventListener("input",function(){var q=inp.value;loadIdx().then(function(){if(inp.value===q)render(q)})});
   inp.addEventListener("keydown",function(e){var a=$$(".sr-i",res);
-    if(e.key==="ArrowDown"||e.key==="ArrowUp"){if(!a.length)return;e.preventDefault();sel=(sel+(e.key==="ArrowDown"?1:-1)+a.length)%a.length;a.forEach(function(x,i){x.setAttribute("aria-selected",i===sel)});a[sel].scrollIntoView({block:"nearest"})}
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){if(!a.length)return;e.preventDefault();sel=(sel+(e.key==="ArrowDown"?1:-1)+a.length)%a.length;a.forEach(function(x,i){x.setAttribute("aria-selected",i===sel)});inp.setAttribute("aria-activedescendant",a[sel].id);a[sel].scrollIntoView({block:"nearest"})}
     else if(e.key==="Enter"){var t=a[sel>=0?sel:0];if(t){e.preventDefault();location.href=t.href}}
     else if(e.key==="Escape"){inp.value="";close();inp.blur();document.querySelector("header.top").classList.remove("s-open")}});
   document.addEventListener("click",function(e){if(!box.contains(e.target)&&!e.target.closest(".s-btn"))close()});
@@ -94,17 +94,23 @@ document.addEventListener("keydown",function(e){if(e.key==="/"&&!/input|textarea
 
 /* ---------- Rangliste sortieren und filtern ---------- */
 $$("[data-rank]").forEach(function(wrap){
-  var list=$(".rl",wrap),rows=$$(".rr",list),cnt=$("[data-cnt]",wrap),by="score",max=Infinity,firm=false;
+  var list=$(".rl",wrap),rows=$$(".rr",list),div=$("[data-div]",list),cnt=$("[data-cnt]",wrap),by="score",max=Infinity,firm=false;
   function apply(anim){var vis=0,old=null;
-    if(anim===true&&!RED&&list.animate){old=new Map();rows.forEach(function(r){r.classList.remove("rv","wait");r.classList.add("in");if(r.offsetParent)old.set(r,r.getBoundingClientRect().top)})}
+    /* Vorher-Position nur von Zeilen im Bild lesen: Jede weitere Messung kostet bei 200 Geräten spürbar Zeit */
+    if(anim===true&&!RED&&list.animate){old=new Map();var H0=window.innerHeight,L=list.children;
+      for(var q=0;q<L.length;q++){var o=L[q];if(o.hidden||o.classList.contains("fold"))continue;var y0=o.getBoundingClientRect().top;if(y0>H0)break;if(y0>-200)old.set(o,y0)}}
+    rows.forEach(function(r){if(r.classList.contains("rv")||r.classList.contains("wait")){r.classList.remove("rv","wait");r.classList.add("in")}});
     var s=rows.slice().sort(function(a,b){var pa=+a.dataset.p||1e9,pb=+b.dataset.p||1e9;
       if(by==="price")return pa-pb;if(by==="value")return (+b.dataset.v||0)-(+a.dataset.v||0);return (+a.dataset.r)-(+b.dataset.r)});
-    s.forEach(function(r){var p=+r.dataset.p;var ok=(max===Infinity||(p&&p<=max))&&!(firm&&"pv" in r.dataset);r.hidden=!ok;if(ok)vis++;r.classList.toggle("fold",ok&&small()&&!open&&vis>FOLD);list.appendChild(r)});
+    var F=document.createDocumentFragment(),pv=0,sm=small();
+    s.forEach(function(r){var p=+r.dataset.p;var ok=(max===Infinity||(p&&p<=max))&&!(firm&&"pv" in r.dataset);r.hidden=!ok;if(ok)vis++;r.classList.toggle("fold",ok&&sm&&!open&&vis>FOLD);
+      if(div&&by==="score"&&"pv" in r.dataset){if(!pv)F.appendChild(div);if(ok&&!r.classList.contains("fold"))pv++}F.appendChild(r)});
+    if(div){div.hidden=!pv;if(by!=="score")F.appendChild(div)}list.appendChild(F);
     var em=$(".empty",wrap);if(em)em.hidden=vis>0;if(cnt)cnt.textContent=vis+" von "+rows.length;
     more.hidden=!small()||vis<=FOLD;more.textContent=open?"Weniger anzeigen":"Alle "+vis+" anzeigen";more.setAttribute("aria-expanded",open);
     /* Zeilen gleiten an ihren neuen Platz. Nur was im Bild ist, wird bewegt. */
-    if(old){var H=window.innerHeight,k=0;s.map(function(r){return r.offsetParent?[r,r.getBoundingClientRect().top]:null}).forEach(function(x){
-      if(!x||x[1]>H||x[1]<-160)return;var o=old.get(x[0]),d=o===undefined?null:o-x[1];if(d!==null&&Math.abs(d)<1)return;
+    if(old){var H=window.innerHeight,k=0;M=[];for(var j=0;j<s.length;j++){if(s[j].hidden||s[j].classList.contains("fold"))continue;var y1=s[j].getBoundingClientRect().top;if(y1>H)break;if(y1>-160)M.push([s[j],y1])}
+      M.forEach(function(x){var o=old.get(x[0]),d=o===undefined?null:o-x[1];if(d!==null&&Math.abs(d)<1)return;
       var far=d===null||Math.abs(d)>H;
       x[0].animate(far?[{transform:"translateY("+(d<0?-40:40)+"px)",opacity:0},{transform:"none",opacity:1}]:[{transform:"translateY("+d+"px)"},{transform:"none"}],{duration:460,delay:Math.min(k++,8)*22,easing:"cubic-bezier(.2,.8,.2,1)",fill:"backwards"})})}}
   /* Handy: erst die Top 10, der Rest lässt sich aufklappen */

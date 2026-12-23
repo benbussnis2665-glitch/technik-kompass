@@ -24,9 +24,9 @@ CSS = '''
 /* ==== Technik Kompass: Marke der Hauptseite (aus tools/app_shell.py) ==== */
 :root{
   --f:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",system-ui,sans-serif;--fd:var(--f);
-  --bg:#fff;--card:#f5f7fa;--card-2:#eef1f6;--ink:#0d1526;--muted:#5d677a;--faint:#667085;--line:#e3e7ee;--edge:#e3e7ee;
-  --blue:#1f5eff;--btn:#1f5eff;--btn-h:#1647c4;--blue-soft:#eaf0ff;--best:#eaf0ff;--hdr:rgba(255,255,255,.9);--glass-line:#e3e7ee;
-  --a1:#0a7d45;--a2:#467a0c;--a3:#9a5c00;--a4:#bb3329;--t1:#0a7d45;--t2:#467a0c;--t3:#9a5c00;--t4:#bb3329;--track:#eef1f6;
+  --bg:#fff;--card:#f5f7fa;--card-2:#eef1f6;--ink:#0d1526;--muted:#5d677a;--faint:#5d677a;--line:#e3e7ee;--edge:#e3e7ee;
+  --blue:#1f5eff;--btn:#1f5eff;--btn-h:#1647c4;--blue-soft:#eef3ff;--best:#eef3ff;--hdr:rgba(255,255,255,.9);--glass-line:#e3e7ee;
+  --a1:#08703d;--a2:#3f6e0a;--a3:#8a5200;--a4:#b02e25;--t1:#08703d;--t2:#3f6e0a;--t3:#8a5200;--t4:#b02e25;--track:#eef1f6;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){__DARK__}}
 :root[data-theme="dark"]{__DARK__}
@@ -41,9 +41,11 @@ a.logo i img{display:block;filter:brightness(0) invert(1)}
 .bar-in .search input{height:44px;border:1px solid var(--line);border-radius:999px;padding:0 16px 0 44px;font-size:15px}
 .bar-in .search input:focus{border-color:var(--blue);box-shadow:0 0 0 4px var(--blue-soft)}
 .bar-in .search svg{left:16px}
-.testbtn{height:44px;padding:0 18px;font-size:15px;font-weight:600;background:#0d1526;color:#fff;flex:none}
-.testbtn:hover{background:#24304a}
-.testbtn[aria-pressed="true"]{background:var(--blue);color:#fff}
+.testbtn{height:44px;padding:0 18px;font-size:15px;font-weight:600;background:var(--ink);color:var(--bg);flex:none}
+.testbtn:hover{background:var(--ink);opacity:.88}
+.testbtn[aria-pressed="true"]{background:var(--btn);color:#fff}
+.vt[aria-selected="true"]{opacity:1;font-weight:600;color:var(--ink)}
+.rr .rk{text-align:center}
 .devbtn{height:44px;min-width:0}
 .devbtn svg{display:none;flex:none}
 nav.nav{padding:0 24px;border-top:1px solid var(--line);max-width:none}
@@ -53,6 +55,7 @@ nav.nav{padding:0 24px;border-top:1px solid var(--line);max-width:none}
 .nbar{background:var(--blue)}
 .nlx{margin-left:auto;padding:11px 12px;font-size:14.5px;font-weight:600;white-space:nowrap}
 h1{font-weight:750;letter-spacing:-.035em}h2,h3{letter-spacing:-.02em}
+.swipehint2{opacity:1!important}.xpi{background:var(--btn)!important;color:#fff!important}.rr .rk{color:var(--ink)!important}
 .st-past{background:var(--card-2);color:var(--muted)}
 .dlx{display:block;margin-top:2px;font-size:12px;line-height:1.4;color:var(--muted);font-weight:400}.dlx i{font-style:normal;white-space:nowrap}.dlx i:not(:last-child)::after{content:"·";margin-left:4px}.pod .dlx{white-space:normal}.rr .pold{white-space:normal}.rr .dlx{font-size:11px}.rr .dlx i{display:block}.rr .dlx i:not(:last-child)::after{content:none}.dlx .g,.pvx{color:var(--a3)}.pvx{font-weight:600}
 .rr .rk.pvr{font-size:10px;line-height:1.2;color:var(--muted)}.t5why{margin:10px 0 0;padding:10px 14px;border-radius:12px;background:var(--blue-soft);font-size:14.5px;line-height:1.5}
@@ -107,7 +110,6 @@ def apply(app, DATA, css_v, honest, imports):
     # Farben und Schrift
     i = app.find("</style>", app.find('<style id="tk-style">'))
     app = app[:i] + CSS.replace("__DARK__", DARK) + app[i:]
-    sub('st.theme=store.get("tk-theme","auto");', 'st.theme=store.get("tk-theme","light");')
 
     # Gleichstand
     sub(SEAL_OLD, SEAL_NEW)
@@ -156,6 +158,12 @@ def apply(app, DATA, css_v, honest, imports):
     sub('["wish","Wünsche","Geräte für den Kompass vorschlagen"],', '')
     sub(',["umfrage","Abstimmen","Freunde entscheiden lassen"]);', ');')
     sub('["finder","Selbst filtern"],["ask","Frei fragen"]]', '["finder","Selbst filtern"]]')
+    # Reiter: aria-selected statt aria-pressed
+    sub('role="tab" data-hub="${x[0]}" aria-pressed="${x[0]===v}"', 'role="tab" data-hub="${x[0]}" aria-selected="${x[0]===v}"')
+    sub("""pillify(vw.querySelector(".hubt"),'.vt[aria-pressed="true"]',null)}""", """pillify(vw.querySelector(".hubt"),'.vt[aria-selected="true"]',null)}""")
+    sub("""from:b.parentElement.querySelector('[aria-pressed="true"]')}""", """from:b.parentElement.querySelector('[aria-selected="true"]')}""")
+    # Feste Wertungen zuerst, vorläufige darunter
+    sub('sort((a,b)=>(ok[b]-ok[a])||(K[b]-K[a]));\n  const nc=g.cats.length;', 'sort((a,b)=>(ok[b]-ok[a])||(prov(g,a)-prov(g,b))||(K[b]-K[a]));\n  const nc=g.cats.length;')
     sub('"fav","cmp","finder","ask","wish","umfrage","erklaert",...', '"fav","cmp","finder","erklaert",...')
     sub('+(q.split(/\\s+/).length>=2||!hits.length?`<button type="button" data-ask="1">', '+(0?`<button type="button" data-ask="1">')
     sub('<button class="linkbtn small" type="button" id="ftwish">Gerät fehlt? Wunschliste</button>', '')
