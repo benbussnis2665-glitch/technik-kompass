@@ -12,7 +12,7 @@
 - Empfehlungen „Am besten für“ stehen nicht mehr in `uses`, sondern als Kriterien in `src/empfehlungen.json`. Der Build rechnet daraus das beste lieferbare Gerät mit fester Wertung (`tools/empfehlung.py`). Keine Gerätenamen, Zahlen oder Preise von Hand in Texte. Bewusste Abweichung nur mit `geraet` und `grund`. Neue Liste: dort Kriterien anlegen, sonst bricht der Build ab.
 - Produktnamen (`n`) nie umbenennen, daran hängen Adressen und Formeln.
 - Gleichstand: Liegt Platz 2 weniger als 1 Punkt hinter Platz 1 (ungerundet), hat niemand allein Platz 1, sondern alle Betroffenen heißen „Gleichauf an der Spitze“. Das macht der Build. Auch in Texten (News, `uses`, `tiktok.json`) so schreiben.
-- Das Jahr in Titeln setzt der Build selbst, `pages.yml` baut dafür am 1. Januar neu. In eigenen Texten kein Jahr fest eintragen. Seitentitel kürzt `fit_title()` auf möglichst 65 Zeichen.
+- Das Jahr in Titeln setzt `data_year()` in `tools/build.py`: das Jahr des jüngsten Preises der Liste. Nur die Fußzeile nimmt das Baudatum (`pages.yml` baut dafür am 1. Januar neu). In eigenen Texten kein Jahr fest eintragen. Seitentitel kürzt `fit_title()` auf möglichst 65 Zeichen.
 - Neuer Bereich oder neues Bereichsbild: `node tools/og.js` (Vorschaubilder in `assets/og/`). Neue Rangliste, deren Name nicht zu „Die besten …“ passt: in `BEST` (`tools/build.py`) eintragen.
 - `src/calc.json` entsteht mit `tools/scores.js` und wird immer mitcommittet.
 - Meldet der Build „app_shell.py: Stelle … gefunden“, hat sich `src/original.html` an dieser Stelle geändert: Suchtext in `tools/app_shell.py` anpassen, nicht die Prüfung entfernen.

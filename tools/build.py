@@ -23,7 +23,11 @@ DOMAIN = CFG["domain"].rstrip("/")
 TAG = CFG.get("amazon_tag", "").strip()
 CF_TOKEN = CFG.get("cf_analytics_token", "").strip()
 CF_BEACON = (f"""<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{{"token": "{html.escape(CF_TOKEN, quote=True)}"}}'></script>\n""" if CF_TOKEN else "")
-YEAR = TODAY.year
+YEAR = TODAY.year  # nur für die Fußzeile
+def data_year(*gs):
+    """Jahr in Titeln und Überschriften: das Jahr, in dem die Daten dieser Listen zuletzt geprüft wurden (jüngster Preisstand)."""
+    d = [x[0][:4] for g in gs for p in g["products"] for x in p.get("ph") or [] if re.match(r"20\d\d-", str(x[0]))]
+    return max(d, default=CFG["updated"][-4:])
 e = lambda s: html.escape(str(s), quote=True)
 
 # ---------- Hilfen ----------
@@ -435,7 +439,8 @@ def build_group(g):
     order = g["_order"]
     listed = g["_firm"] + [p for p in order if p["_prov"]]  # feste Plätze zuerst, vorläufige darunter
     t = gtitle(g)
-    h1 = f"Die besten {BEST.get(g['id'], (t, t))[0]} {YEAR}"
+    year = data_year(g)
+    h1 = f"Die besten {BEST.get(g['id'], (t, t))[0]} {year}"
     many = BEST.get(g["id"], (t, t))[1]
     top, firm = g["_top"], g["_firm"]
     nprov = len(order) - len(firm)
@@ -506,7 +511,7 @@ def build_group(g):
         w = best_avail(g) or w
         win_box = (f'<div class="tiebox"><b>{e(top[0]["_full"])}: {first_label(top[0])}</b><span>Das Gerät hat die meisten Punkte ({pkt(top[0]["_x"])}), ist aber nicht mehr regulär im Handel.</span></div>' if w is not top[0] else "")
         win_box += f"""<div class="winner"><span class="tr" aria-hidden="true">🏆</span><div><b>{first_label(w) if w is top[0] else "Bestes lieferbares Gerät"}: {e(w['_full'])}</b><span>{pkt(w['_x'])} von 100 Punkten{" · ≈ teils geschätzt" if w["_est"] else ""} · {price_line(w)}</span></div>{buy_buttons(w, True)}</div>"""
-    body = f"""<div class="wrap"><header class="phead"><div><p class="kicker">{e(s['n'])} · Rangliste {YEAR}</p><h1>{e(h1)}</h1><p class="lead">{e(lead)}</p>
+    body = f"""<div class="wrap"><header class="phead"><div><p class="kicker">{e(s['n'])} · Rangliste {year}</p><h1>{e(h1)}</h1><p class="lead">{e(lead)}</p>
 <div class="facts"><span>{len(order)} Geräte</span><span>{len(cats)} Kategorien</span>{f'<span>{eur(prices[0])} bis {eur(prices[-1])}</span>' if prices else ''}<span>Stand {e(CFG['updated'])}</span></div></div>{group_art(g)}</header></div>
 <nav class="jump" aria-label="Abschnitte"><div class="wrap jump-in">{jump}</div></nav>
 <section class="sec wrap" id="top3">{"" if g["_none"] else f"""<div class="sec-h"><div><h2>Die Top 3</h2><p>{'Die drei Geräte mit den meisten Punkten' + (' und fester Wertung' if nprov else '') if firm else 'Die meisten Punkte, alle Wertungen noch vorläufig'}.</p></div></div>
@@ -752,7 +757,7 @@ def build_section(s):
         blocks.append(f'<section class="sec wrap"><div class="sec-h"><div><h2>{e(gtitle(g))}</h2><p>{len(g["products"])} Geräte in der Rangliste</p></div><a class="more" href="{g["_url"]}">Ganze Rangliste</a></div>{tie_box(g)}'
                       f'<div class="podium"{fold}>{"".join(product_card(g, p, first=(i == 0)) for i, p in enumerate(g["_top"]))}</div></section>')
     chips = "".join(f'<a href="{g["_url"]}">{e(gtitle(g))} <span class="num">{len(g["products"])}</span></a>' for g in gs)
-    page(f"/{s['id']}/", f"{s['n']} {YEAR}: die besten Geräte im Vergleich | {CFG['site_name']}",
+    page(f"/{s['id']}/", f"{s['n']} {data_year(*gs)}: die besten Geräte im Vergleich | {CFG['site_name']}",
          f"{s['n']}: {s.get('d','')}. Ranglisten mit offener Formel, aktuelle Preise und Vergleiche.",
          f'<div class="wrap"><header class="phead"><div><p class="kicker">Kategorie</p><h1>{e(s["n"])}</h1><p class="lead">{e(s.get("d",""))}. {n} Geräte, bewertet nach fester Formel aus Messwerten, Testurteilen und markierten Schätzungen.</p>'
          f'{("<div class=facts style=margin-top:22px></div><div class=chips>" + chips + "</div>") if len(gs) > 1 else ""}</div>{sec_art(s["id"])}</header></div>{"".join(blocks)}<div class="wrap">{DISCLOSURE}</div>',
@@ -796,7 +801,7 @@ def build_home():
         if g and g["_firm"]: picks.append(product_card(g, g["_firm"][0], cat=True, rank=False, top=True, home=True))
     hg = GBYID["handys"]; hp = hg["_top"][0]
     nh = news_calendar()
-    body = f"""<section class="hero-home"><div class="wrap hh"><div><p class="kicker">Unabhängige Ranglisten {YEAR}</p>
+    body = f"""<section class="hero-home"><div class="wrap hh"><div><p class="kicker">Unabhängige Ranglisten {data_year(*GROUPS)}</p>
 <h1>Finde das Gerät, das <em>wirklich</em> zu dir passt.</h1>
 <p class="lead">{total} Handys, Kopfhörer, Laptops, Fernseher und mehr, bewertet nach einer festen Formel. Die Wertung besteht aus Messwerten, Testurteilen und markierten Schätzungen. {"Provisionen spielen keine Rolle." if TAG else "Es gibt keine Werbung und keine Provisionen."}</p>
 <div class="actions"><a class="btn" href="/app/#test">Persönliche Empfehlung holen</a><a class="btn ghost" href="#kategorien">Ranglisten ansehen</a></div>
@@ -811,7 +816,7 @@ def build_home():
 {('<section class="sec wrap" id="news"><div class="sec-h"><div><h2>News-Kalender</h2><p>Was gerade vorgestellt wurde und was bald kommt. Tippe auf einen Tag für die Details.</p></div><a class="more" href="/app/#news">Alle News</a></div>' + nh + '</section>') if nh else ''}
 <section class="sec wrap"><div class="band"><div><h2>Unsicher, was du brauchst?</h2><p>Beantworte ein paar kurze Fragen und bekomm drei passende Geräte mit Begründung. Dauert etwa zwei Minuten.</p></div><div class="band-r">{COMPASS}<a class="btn" href="/app/#test">Berater starten</a></div></div></section>
 <div class="wrap">{DISCLOSURE}</div>"""
-    page("/", f"{CFG['site_name']}: unabhängige Geräte-Ranglisten {YEAR}",
+    page("/", f"{CFG['site_name']}: unabhängige Geräte-Ranglisten {data_year(*GROUPS)}",
          f"{total} Geräte mit offener Formel bewertet: die besten Handys, Kopfhörer, Laptops, Fernseher und mehr im Vergleich. Aktuelle Preise, ehrliche Wertung.",
          body, jsonld={"@context": "https://schema.org", "@type": "WebSite", "name": CFG["site_name"], "url": DOMAIN + "/"})
 
