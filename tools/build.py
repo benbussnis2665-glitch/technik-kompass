@@ -301,7 +301,7 @@ def rank_text(g, p, of=False):
     return f'Platz {p["_rank"]}' + (" (gleichauf)" if p in g["_tie"] else "") + ((f' von {len(g["_firm"])}' + (" mit fester Wertung" if len(g["_firm"]) < len(g["_order"]) else "")) if of else "")
 
 # ---------- Layout ----------
-CSS_V = "14"
+CSS_V = "15"
 ICON_SEARCH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>'
 
 def price_stand(*ps):
@@ -596,7 +596,9 @@ def calc_html(g, p):
                    f'<div><table class="ct"><thead><tr><th>Unterpunkt</th><th>Messwert</th><th>Quelle</th><th class="n">Messpunkte</th><th class="n">Gewicht</th><th class="n">Ergebnis</th></tr></thead><tbody>{"".join(rows)}</tbody></table>'
                    f'<ul class="cs"><li><b>Summe der Unterpunkte</b>: {num(r["raw"], 3)}</li>{norm}<li><b>Anteil an der Gesamtwertung</b>: {num(r["r"], 2)} × {de(cw * 100)} % × 10 = {num(r["r"] * cw * 10, 2)} Punkte</li></ul></div></details>')
     total = " + ".join(f'{num(r * w * 10, 2)}' for _, r, w in parts)
-    return (f'<div class="calcs">{"".join(out)}</div><div class="card csum" data-tot="{p["_x"]}"><b>Gesamt: {total} = {num(p["_x"], 2)} von 100 Punkten</b>'
+    # Genau genug, damit die ganze Zahl oben dazu passt (95,496 ergibt 95, „95,50“ sähe nach 96 aus)
+    nk = next((k for k in (2, 3, 4) if pkt(round(p["_x"], k)) == pkt(p["_x"])), 5)
+    return (f'<div class="calcs">{"".join(out)}</div><div class="card csum" data-tot="{p["_x"]}"><b>Gesamt: {total} = {num(p["_x"], nk)} von 100 Punkten</b>'
             f'<p>Oben auf der Seite steht der gerundete Wert {pkt(p["_x"])}. Gerechnet wird mit ungerundeten Zahlen, deshalb kann beim Nachrechnen die letzte Stelle abweichen.</p>'
             f'<p>≈ heißt geschätzt. „Einstufung nach Tests“ heißt: Für diesen Punkt ist kein einzelner Messwert hinterlegt, die Note beruht auf den verlinkten Tests und dem Datenblatt. „Einstufung ohne verlinkten Test“ heißt: Beim Gerät ist noch kein Test verlinkt, der Punkt ist also nicht belegt. Alle Quellen der Liste stehen unter <a href="{g["_url"]}#methode">So wird gewertet</a>.</p></div>')
 
@@ -695,9 +697,11 @@ def build_duel(g, a, b):
     diff = win["_x"] - lose["_x"]
     none = a["_dl"]["none"] or b["_dl"]["none"]
     tie = diff < 1 and not none; both_top = tie and a in g["_tie"] and b in g["_tie"]
+    # Steht dieselbe Zahl da, gibt es keinen Sieger
+    def best(x, y, ci): return " best" if x["_ca"][ci] > y["_ca"][ci] and num(x["_ca"][ci]) != num(y["_ca"][ci]) else ""
     rows = "".join(
-        f'<tr><th scope="row">{e(c)}</th><td class="n{" best" if a["_ca"][ci] > b["_ca"][ci] else ""}">{num(a["_ca"][ci])}</td>'
-        f'<td class="n{" best" if b["_ca"][ci] > a["_ca"][ci] else ""}">{num(b["_ca"][ci])}</td></tr>' for ci, c in enumerate(g["_cats"]))
+        f'<tr><th scope="row">{e(c)}</th><td class="n{best(a, b, ci)}">{num(a["_ca"][ci])}</td>'
+        f'<td class="n{best(b, a, ci)}">{num(b["_ca"][ci])}</td></tr>' for ci, c in enumerate(g["_cats"]))
     keys = [k for k in (a.get("sp") or {}) if k in (b.get("sp") or {})][:12]
     srows = "".join(f'<tr><th scope="row">{e(k)}</th><td>{e(a["sp"][k])}</td><td>{e(b["sp"][k])}</td></tr>' for k in keys)
     better_a = [c for ci, c in enumerate(g["_cats"]) if a["_ca"][ci] - b["_ca"][ci] >= 0.5]
@@ -718,7 +722,7 @@ def build_duel(g, a, b):
 {f'<div class="tiebox"><b>≈ {TIE if both_top else "Gleichauf"}</b><span>{names([a, b])} trennt weniger als 1 Punkt.</span><span>{price_tip([a, b], True)}</span></div>' if tie else ''}
 {('<section class="sec"><div class="verdict"><b>Kurz gesagt</b><ul class="notes">' + why(a, better_a) + why(b, better_b) + '</ul></div></section>') if (better_a or better_b) else ''}
 <section class="sec"><div class="sec-h"><h2>{"Preis" if none else "Teilnoten"}</h2></div><div class="tbox"><table class="cmp"><thead><tr><th></th><th class="n">{e(a['_full'])}</th><th class="n">{e(b['_full'])}</th></tr></thead><tbody>
-{"" if none else f"""<tr><th scope="row">Gesamt</th><td class="n"><b>{pkt(a['_x'])}</b>{est(a)}</td><td class="n"><b>{pkt(b['_x'])}</b>{est(b)}</td></tr>"""}{rows}
+{"" if none else f"""<tr><th scope="row">Gesamt</th><td class="n"><b>{pkt(a['_x'])}</b> {est(a)}</td><td class="n"><b>{pkt(b['_x'])}</b> {est(b)}</td></tr>"""}{rows}
 <tr><th scope="row">Preis</th><td class="n">{(eur(a['mp']) + price_marks(a) + price_old(a)) if a.get('mp') else '–'}</td><td class="n">{(eur(b['mp']) + price_marks(b) + price_old(b)) if b.get('mp') else '–'}</td></tr></tbody></table></div></section>
 {('<section class="sec"><div class="sec-h"><h2>Daten nebeneinander</h2></div><div class="tbox"><table class="cmp"><tbody>' + srows + '</tbody></table></div></section>') if srows else ''}
 <p style="margin-top:28px"><a class="btn ghost" href="{g['_url']}">Alle {e(t)} in der Rangliste</a></p>{DISCLOSURE}</div>"""
@@ -857,7 +861,7 @@ def build_search():
     for g in GROUPS:
         for p in g["_order"]:
             v = vis(g, p)
-            out.append({"n": p["_full"], "g": gtitle(g), "u": p["_url"], "s": None if p["_dl"]["none"] else pkt(p["_x"]), "r": p["_rank"], "c": g["id"], **({"x": 1} if is_gone(p) else {}), **({"v": 1} if p["_prov"] else {"e": 1} if p["_est"] else {}),
+            out.append({"n": p["_full"], "g": gtitle(g), "u": p["_url"], "s": None if p["_dl"]["none"] else pkt(p["_x"]), "r": p["_rank"], "c": g["id"], "p": p.get("mp"), **({"x": 1} if is_gone(p) else {}), **({"v": 1} if p["_prov"] else {"e": 1} if p["_est"] else {}),
                         "b": p.get("s", ""), **({"i": "/assets/" + v["img"]} if v else {})})
     out.sort(key=lambda x: -(x["s"] or 0))
     os.makedirs(os.path.join(DIST, "assets"), exist_ok=True)

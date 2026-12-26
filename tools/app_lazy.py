@@ -57,7 +57,7 @@ SUBS = [
     ('const gs=groupsOf(s.id);const n=gs.reduce((a,g)=>a+g.products.length,0);\n', 'const gs=groupsN(s.id);const n=gs.reduce((a,g)=>a+g.c,0);\n'),
     ('" · "+DATA.groups.reduce((s,g)=>s+g.products.length,0)+" Geräte in "+DATA.groups.length+" Kategorien";', '" · "+TKB.data.total+" Geräte in "+TKB.data.stub.length+" Kategorien";'),
     # Was mehr als den gewählten Bereich braucht, wartet auf alle Daten
-    ('function go(v,push,dir,fromX){\n', 'function go(v,push,dir,fromX){\n  if(!FULL&&v!=="test"){needAll(()=>go(v,push,dir,fromX));return}\n'),
+    ('function go(v,push,dir,fromX){\n', 'function go(v,push,dir,fromX){\n  if(!FULL&&v!=="test"&&!siteOf(v)){needAll(()=>go(v,push,dir,fromX));return}\n'),
     ('function openProduct(g,i,tab){\n', 'function openProduct(g,i,tab){\n  if(!FULL){needAll(()=>openProduct(g,i,tab));return}\n'),
     ('function openDevices(){\n', 'function openDevices(){\n  if(!FULL){needAll(openDevices);return}\n'),
     ('function openGlossary(){\n', 'function openGlossary(){\n  if(!FULL){needAll(openGlossary);return}\n'),

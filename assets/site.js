@@ -79,8 +79,8 @@ $$(".srch").forEach(function(box){
   function close(){box.classList.remove("open");inp.setAttribute("aria-expanded","false");inp.removeAttribute("aria-activedescendant");sel=-1}
   function render(q){if(!q.trim()){close();return}
     items=window.TKSuche(q,IDX,true).slice(0,8);sel=-1;
-    res.innerHTML=items.length?items.map(function(x,i){if(x.cat)return '<a class="sr-i" role="option" aria-selected="false" id="sr'+i+'" href="'+x.u+'"><span class="th">'+(x.i?'<img src="'+x.i+'" alt="">':'')+'</span><span><b>'+esc(x.n)+'</b><small>Rangliste mit '+x.k+' Geräten</small></span><span class="go" aria-hidden="true">→</span></a>';return '<a class="sr-i" role="option" aria-selected="false" id="sr'+i+'" href="'+x.u+'"><span class="th">'+(x.i?'<img src="'+x.i+'" alt="" loading="lazy">':'')+'</span><span><b>'+esc(x.n)+'</b><small>'+esc(x.g)+(x.r?' · Platz '+x.r:x.s==null?' · noch keine Wertung':' · vorläufig')+(x.x?' · nicht lieferbar':'')+'</small></span><span class="sc sm t'+tier(x)+'">'+(x.s==null?'–':x.s)+(x.v&&x.s!=null||x.e?'<small title="'+(x.v?'vorläufige Wertung':'teils geschätzt')+'">≈</small>':'')+'</span></a>'}).join("")
-      :'<div class="sr-none">Nichts gefunden. Versuch es mit einer Marke, zum Beispiel „Samsung“ oder „Sony“.</div>';
+    res.innerHTML=items.length?items.map(function(x,i){if(x.cat)return '<a class="sr-i" role="option" aria-selected="false" id="sr'+i+'" href="'+x.u+'"><span class="th">'+(x.i?'<img src="'+x.i+'" alt="">':'')+'</span><span><b>'+esc(x.n)+'</b><small>Rangliste mit '+x.k+' Geräten</small></span><span class="go" aria-hidden="true">→</span></a>';return '<a class="sr-i" role="option" aria-selected="false" id="sr'+i+'" href="'+x.u+'"><span class="th">'+(x.i?'<img src="'+x.i+'" alt="" loading="lazy">':'')+'</span><span><b>'+esc(x.n)+'</b><small>'+esc(x.g)+(x.r?' · Platz '+x.r:x.s==null?' · noch keine Wertung':' · vorläufig')+(x.x?' · nicht lieferbar':x.p?' · ca. '+Math.round(x.p).toLocaleString('de-DE')+' €':'')+'</small></span><span class="sc sm t'+tier(x)+'">'+(x.s==null?'–':x.s)+(x.v&&x.s!=null||x.e?'<small title="'+(x.v?'vorläufige Wertung':'teils geschätzt')+'">≈</small>':'')+'</span></a>'}).join("")
+      :'<div class="sr-none">Nichts gefunden. Versuch es mit einer Marke oder einem höheren Preis, zum Beispiel „Handy bis 400 €“.</div>';
     box.classList.add("open");inp.setAttribute("aria-expanded","true");inp.removeAttribute("aria-activedescendant")}
   inp.addEventListener("focus",function(){loadIdx()});
   inp.addEventListener("input",function(){var q=inp.value;loadIdx().then(function(){if(inp.value===q)render(q)})});
@@ -129,6 +129,8 @@ $$("[data-rank]").forEach(function(wrap){
   thumb();window.addEventListener("resize",thumb,{passive:true});
   $$(".seg button",wrap).forEach(function(b){b.addEventListener("click",function(){by=b.dataset.sort;$$(".seg button",wrap).forEach(function(x){x.setAttribute("aria-pressed",x===b)});thumb();apply(true)})});
   var sl=$("select",wrap);if(sl)sl.addEventListener("change",function(){max=sl.value?+sl.value:Infinity;apply(true)});
+  /* Höchstpreis aus der Adresse (?bis=300), so verlinken Suche und Startseite gefilterte Listen */
+  var pb=+(/[?&]bis=(\d+)/.exec(location.search)||[])[1];if(sl&&pb){if(!$$("option",sl).some(function(o){return +o.value===pb})){var no=document.createElement("option");no.value=pb;no.textContent=pb.toLocaleString("de-DE")+" €";sl.appendChild(no)}sl.value=pb;max=pb;apply()}
   if(fc)fc.addEventListener("change",function(){firm=fc.checked;apply(true)});
   if(note)$("button",note).addEventListener("click",function(){firm=fc.checked=!firm;apply(true)});
 });
@@ -260,8 +262,12 @@ if(!RED&&"IntersectionObserver" in window){
 /* ---------- Nach oben + Kaufleiste (Handy) ---------- */
 var tt=$(".totop"),buy=$(".buybox"),sbar=$(".sticky-buy");
 if(sbar)document.body.classList.add("has-sb");
+var DE=document.documentElement,lastY=window.scrollY||0;DE.classList.toggle("mit-sprung",!!$(".jump"));
 function onScroll(){var y=window.scrollY||0;if(tt)tt.classList.toggle("on",y>900);
-  if(sbar&&buy){var r=buy.getBoundingClientRect();sbar.classList.toggle("on",r.bottom<0)}}
+  /* Richtung merken, kleine Zitterer beim Tippen zählen nicht */
+  if(Math.abs(y-lastY)>6||y<140){DE.classList.toggle("runter",y>lastY&&y>=140);lastY=y}
+  DE.classList.toggle("gescrollt",y>140);
+  if(sbar&&buy){var r=buy.getBoundingClientRect(),on=r.bottom<0;sbar.classList.toggle("on",on);DE.classList.toggle("mit-kauf",on&&getComputedStyle(sbar).display!=="none")}}
 window.addEventListener("scroll",onScroll,{passive:true});onScroll();
 if(tt)tt.addEventListener("click",function(){window.scrollTo({top:0,behavior:RED?"auto":"smooth"})});
 })();

@@ -199,7 +199,12 @@ h3{font-size:18px;letter-spacing:-.01em;margin:0}
 .jump-in::-webkit-scrollbar{display:none}
 .jump a{white-space:nowrap;font-size:14px;font-weight:600;color:var(--ink-2);padding:7px 14px;border-radius:999px;background:var(--soft)}
 .jump a:hover,.jump a.on{background:var(--inv);color:var(--inv-ink)}
-@media (max-width:820px){.jump{top:calc(var(--hdr) + 45px)}}
+/* Handy: Beim Runterscrollen bleibt nur eine Leiste stehen, beim Hochscrollen kommt der Kopf ohne Bereichszeile zurück */
+@media (max-width:820px){header.top,.jump{transition:translate .22s,clip-path .22s}
+ .gescrollt header.top:not(.s-open):not(:focus-within){clip-path:inset(0 0 45px)}.gescrollt header.top:not(.s-open):not(:focus-within) nav.cats{pointer-events:none}
+ .gescrollt .jump{top:var(--hdr)}
+ .runter.mit-sprung header.top:not(.s-open):not(:focus-within),.runter.mit-kauf header.top:not(.s-open):not(:focus-within){translate:0 -110%}
+ .runter.mit-sprung .jump{top:0}.runter.mit-kauf .jump{translate:0 -110%}}
 
 /* Podest */
 .podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
@@ -396,6 +401,8 @@ footer.foot{margin-top:72px;background:var(--soft);border-top:1px solid var(--li
 .totop{position:fixed;right:18px;bottom:18px;z-index:39;width:46px;height:46px;border-radius:50%;border:1px solid var(--line-2);background:var(--card);box-shadow:var(--shadow-2);display:grid;place-items:center;color:var(--ink);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;transform:translateY(8px);cursor:pointer}
 .totop.on{opacity:1;pointer-events:auto;transform:none}
 @media (max-width:760px){body.has-sb .totop{bottom:86px}}
+/* „Nach oben“ erst beim Hochscrollen, damit der Knopf keine Punkte verdeckt */
+.runter .totop{opacity:0;pointer-events:none;transform:translateY(8px)}
 
 /* Einblenden beim Scrollen */
 .rv{transition:opacity .55s ease,transform .65s cubic-bezier(.2,.8,.2,1)}
@@ -407,7 +414,7 @@ footer.foot{margin-top:72px;background:var(--soft);border-top:1px solid var(--li
 .pc .ph{aspect-ratio:5/4}
 .podium .pc .ph,.grid.g3 .pc .ph{aspect-ratio:4/3}
 .stage>img{transition:transform .35s ease;will-change:transform}
-@media (max-width:560px){table.cmp{font-size:13px}table.cmp th,table.cmp td{padding:8px 9px}table.cmp thead th{white-space:normal}table.cmp th[scope=row]{width:30%}}
+@media (max-width:640px){table.cmp{font-size:13px;table-layout:fixed}table.cmp th,table.cmp td{padding:8px 7px;white-space:normal;overflow-wrap:break-word;-webkit-hyphens:auto;hyphens:auto}table.cmp thead th:first-child,table.cmp th[scope=row]{width:32%}table.cmp td .pm,table.cmp td .est{white-space:normal}}
 /* Rangliste: auf dem Handy erst Top 10, Rest aufklappbar */
 .rr.fold{display:none}
 .rl-more{display:flex;width:100%;margin-top:12px}.rl-more[hidden]{display:none}

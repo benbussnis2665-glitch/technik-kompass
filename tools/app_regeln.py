@@ -7,7 +7,9 @@ import re
 
 FIRST = "Platz 1 im Kompass"
 
-JS = r"""const pkt=v=>v==null?"–":String(Math.floor(v+.5));
+JS = r"""/* Name mit Marke, z. B. „Sony WF-C710N“ */
+const fullN=p=>p.vn||p.n;
+const pkt=v=>v==null?"–":String(Math.floor(v+.5));
 /* Alles geschätzt: keine Punktzahl */
 const noneP=(g,i)=>!!dlx(g,i)[8];
 const pktG=(g,i,v)=>noneP(g,i)?"–":pkt(v);
