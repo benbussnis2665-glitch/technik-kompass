@@ -594,3 +594,31 @@ thead th a,td.best a,.tiebox a{color:var(--brand-ink)}
 .sr-i .th svg{color:var(--muted)}.sr-i .go{color:var(--muted);font-weight:700}
 .pc .est{white-space:normal;text-align:center;max-width:64px}.pc .pr b{white-space:nowrap;padding:0;min-height:0}
 .winner .tr-i{display:block}.winner .tip{display:block;background:none;padding:4px 0 0}
+
+/* Fazit ganz oben auf der Geräteseite */
+.pd{align-items:start}.pd .stage{position:sticky;top:calc(var(--hdr) + 60px)}
+.pinfo h1{font-size:clamp(28px,3.4vw,42px)}
+.faz{margin-top:20px;border:1px solid var(--line);border-radius:18px;background:var(--card);padding:16px 18px}
+.fz-s{margin:0;font-size:17px;line-height:1.45;font-weight:600;color:var(--ink)}
+.fz-g{display:grid;grid-template-columns:1fr 1fr;gap:14px 20px;margin-top:14px}
+.fz-g h2{font-size:14px;letter-spacing:0;margin:0 0 4px;color:var(--ink)}
+.fz-g ul{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.fz-g li{position:relative;padding-left:20px;font-size:14.5px;line-height:1.35;color:var(--ink-2)}
+.fz-g li::before{position:absolute;left:0;top:0;font-weight:800;content:"✓" / "";color:var(--s1)}
+.fz-g .nein li::before{content:"–" / "";color:var(--s4)}
+.fz-g small{display:block;font-size:12.5px;color:var(--muted)}
+.fz-a,.fz-t{margin:12px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:14.5px;line-height:1.45;color:var(--ink-2)}
+@media (max-width:900px){.pd{grid-template-columns:minmax(0,42%) minmax(0,1fr);gap:14px;align-items:stretch}.pinfo{display:contents}.pinfo>*{grid-column:1/-1;margin-top:0}
+ .pi-h{order:-3}.pd .stage{order:-2;position:relative;top:0;aspect-ratio:1/1;padding:0;max-height:300px;border-radius:20px;align-self:start}.pinfo>.pi-s{order:-1;grid-column:2;align-self:center}
+ .pd .stage .rk,.pd .stage .hint{display:none}.pd .stage .spin{width:74%}.pd .stage>img{width:78%;height:78%}
+ .pi-h h1{font-size:28px}.pi-h .sub{font-size:15px;margin-top:6px}.pi-h .kicker{margin-bottom:6px}.scorebox{margin:0}}
+@media (max-width:560px){.pi-s .scorebox{flex-direction:column;align-items:flex-start;gap:8px}.pi-s .ring{width:84px;height:84px}.pi-s .ring b{font-size:29px}.pi-s .scorebox .dl{display:none}.pi-s .scorebox p b{font-size:16px}.faz{padding:14px}.fz-s{font-size:16px}.fz-g{gap:12px 14px}.fz-g li{font-size:14px}}
+
+/* Freier Vergleich */
+.fv{margin-top:20px;border:1px solid var(--line);border-radius:18px;background:var(--card);padding:18px}.fv h2{font-size:20px;margin:0 0 12px}
+.fv-g{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end}.fv label{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+.fw-i{position:relative}.fw-i input{width:100%;height:46px;padding:0 14px;border:1px solid var(--line-2);border-radius:12px;background:var(--soft);color:var(--ink);font:inherit;font-size:16px}
+.fw-i .srch-res{display:none}.fw-i.open .srch-res{display:block}.fw-i .sr-i{cursor:pointer}.fv p{margin:12px 0 0}.fv .btn[disabled]{opacity:.5;cursor:default}
+.kurz{margin-top:20px}
+@media (max-width:640px){.fv-g{grid-template-columns:1fr}}
+.fw-i{z-index:1}.fw-i.open{z-index:6}

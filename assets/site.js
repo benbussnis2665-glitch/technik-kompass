@@ -90,6 +90,28 @@ $$(".srch").forEach(function(box){
     else if(e.key==="Escape"){inp.value="";close();inp.blur();document.querySelector("header.top").classList.remove("s-open")}});
   document.addEventListener("click",function(e){if(!box.contains(e.target)&&!e.target.closest(".s-btn"))close()});
 });
+/* ---------- Freier Vergleich auf /vergleich/ ---------- */
+$$("[data-fv]").forEach(function(f){var sel=[null,null],btn=$("button",f),msg=$("[data-fvm]",f),M0=msg.textContent;
+  var have={};$$('a[href^="/vergleich/"]').forEach(function(a){have[a.getAttribute("href")]=1});
+  var sect=function(x){return x.u.split("/")[1]},slug=function(x){return x.u.split("/")[3]},key=function(x){return x.c+"/"+(x.k||slug(x))};
+  function check(){var a=sel[0],b=sel[1],ok=a&&b&&a!==b&&sect(a)===sect(b);btn.disabled=!ok;
+    msg.textContent=!a||!b?M0:a===b?"Wähl zwei verschiedene Geräte.":ok?a.n+" gegen "+b.n+".":"Diese beiden Geräte stammen aus verschiedenen Bereichen und lassen sich nicht direkt vergleichen."}
+  $$("input",f).forEach(function(inp,n){var box=inp.parentNode,res=$(".srch-res",box),cur=-1,L=[];
+    function shut(){box.classList.remove("open");inp.setAttribute("aria-expanded","false");inp.removeAttribute("aria-activedescendant");cur=-1}
+    function take(x){sel[n]=x;inp.value=x.n;shut();check();var o=$$("input",f)[1-n];if(!sel[1-n])o.focus();else btn.focus()}
+    inp.addEventListener("focus",loadIdx);
+    inp.addEventListener("input",function(){sel[n]=null;check();var q=inp.value;if(!q.trim()){shut();return}
+      loadIdx().then(function(){if(inp.value!==q)return;var o=sel[1-n];L=window.TKSuche(q,IDX).filter(function(x){return !x.cat&&(!o||x!==o&&sect(x)===sect(o))}).slice(0,6);cur=-1;
+        res.innerHTML=L.length?L.map(function(x,i){return '<div class="sr-i" role="option" aria-selected="false" id="fv'+n+'-'+i+'" data-i="'+i+'"><span class="th">'+(x.i?'<img src="'+x.i+'" alt="">':'')+'</span><span><b>'+esc(x.n)+'</b><small>'+esc(x.g)+'</small></span></div>'}).join(""):'<div class="sr-none">Kein passendes Gerät gefunden.</div>';
+        box.classList.add("open");inp.setAttribute("aria-expanded","true")})});
+    res.addEventListener("mousedown",function(e){var d=e.target.closest(".sr-i");if(d){e.preventDefault();take(L[+d.dataset.i])}});
+    inp.addEventListener("blur",function(){setTimeout(shut,150)});
+    inp.addEventListener("keydown",function(e){var a=$$(".sr-i",res);if(!box.classList.contains("open")||!a.length)return;
+      if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();cur=(cur+(e.key==="ArrowDown"?1:-1)+a.length)%a.length;a.forEach(function(x,i){x.setAttribute("aria-selected",i===cur)});inp.setAttribute("aria-activedescendant",a[cur].id)}
+      else if(e.key==="Enter"){e.preventDefault();take(L[cur<0?0:cur])}else if(e.key==="Escape")shut()})});
+  f.addEventListener("submit",function(e){e.preventDefault();if(btn.disabled)return;var a=sel[0],b=sel[1],u="/vergleich/"+slug(a)+"-vs-"+slug(b)+"/",r="/vergleich/"+slug(b)+"-vs-"+slug(a)+"/";
+    location.href=have[u]?u:have[r]?r:"/app/#c="+key(a)+","+key(b)})});
+
 var sb=$(".s-btn");if(sb)sb.addEventListener("click",function(){var h=$("header.top");h.classList.toggle("s-open");sb.setAttribute("aria-expanded",h.classList.contains("s-open"));if(h.classList.contains("s-open")){var i=$(".srch input",h);i.focus()}});
 document.addEventListener("keydown",function(e){if(e.key==="/"&&!/input|textarea|select/i.test((document.activeElement||{}).tagName||"")){var i=$(".srch input");if(i){e.preventDefault();if(getComputedStyle($(".srch")).display==="none")$("header.top").classList.add("s-open");i.focus()}}});
 
