@@ -6,6 +6,7 @@ Reihenfolge: Kopfzeile, Farben und Schrift, Gleichstand, vergangene Termine, Dat
 """
 import json, re
 import datenlage, veraltet
+import app_regeln
 from app_berater import DATA_JS, LISTS, ADVISOR, WEB
 
 TIE = "Gleichauf an der Spitze"
@@ -175,7 +176,7 @@ def apply(app, DATA, css_v, honest, imports):
     sub(BUY_OLD, BUY_NEW)
 
     # Datenlage und Preise: Anteile in Gerätereihenfolge, Import-Geräte mit geschätztem Endpreis
-    dl = {g["id"]: [[*p["_dl"]["pct"][:3], int(p["_dl"]["prov"]), int(p["_dl"]["unk"]), [g["_cats"].index(c) for c in p["_dl"]["full"]], p["_dl"]["pct"][3], int(p["_dl"]["linked"])] for p in g["products"]] for g in DATA["groups"]}
+    dl = {g["id"]: [[*p["_dl"]["pct"][:3], int(p["_dl"]["prov"]), int(p["_dl"]["unk"]), [g["_cats"].index(c) for c in p["_dl"]["full"]], p["_dl"]["pct"][3], int(p["_dl"]["linked"]), int(p["_dl"]["none"])] for p in g["products"]] for g in DATA["groups"]}
     why = {g["id"] + "|" + p["n"]: datenlage.why_prov(p["_dl"]) for g in DATA["groups"] for p in g["products"] if p["_prov"]}
     sub('function avail(){return true}', DATA_JS)
     # Alles, was der Build berechnet, kommt in die Daten: Datenlage je Gerät (dl, dw), Importpreise, Enddaten (ende)
@@ -185,6 +186,9 @@ def apply(app, DATA, css_v, honest, imports):
         if n["id"] in end: n["ende"] = end[n["id"]]
     for g in D["groups"]:
         g["dl"] = dl[g["id"]]
+        G = next(x for x in DATA["groups"] if x["id"] == g["id"])
+        g["med"] = G["_med"]  # mittlerer Punktwert für „Preis-Leistung“
+        g["uses"] = [[" · ".join(o["fuer"]), o["p"]["n"], " ".join(o["text"])] for o in G["_emp"]]  # berechnete Empfehlungen (tools/empfehlung.py)
         g["dw"] = {p["n"]: w for p in g["products"] if (w := why.get(g["id"] + "|" + p["n"]))}
         for p in g["products"]:
             k = g["id"] + "|" + p["n"]
@@ -227,6 +231,10 @@ def apply(app, DATA, css_v, honest, imports):
         '    const H=TKSuche(f,TKI);if(H.length)return H.map(x=>({g:x.g0,i:x.i,t:x.t,tk:1}))}\n')
     sub('function smartHits(q){', 'const SEALR={};\nfunction smartHits(q){')
     sub('L=H.slice().sort((a,b)=>tv(b)-tv(a)).filter(', 'L=(H[0].tk?H.slice():H.slice().sort((a,b)=>tv(b)-tv(a))).filter(')
+
+    # Gleiche Punktzahl, Namen und Farben wie auf den Seiten
+    def sub2(old, new): sub(old, new); return app
+    app = app_regeln.apply(app, sub2)
 
     # Texte
     sub('Diese Seite setzt selbst keine Cookies, nutzt kein Tracking und keine Analyse-Dienste und lädt keine Schriften oder Skripte von Drittanbietern.',

@@ -12,9 +12,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 J = lambda p: json.load(open(os.path.join(ROOT, p), encoding="utf-8"))
 DATA, SCORES, CFG, LINKS, TIKTOK = J("src/data.json"), J("src/scores.json"), J("config.json"), J("links.json"), J("tiktok.json")
 CALC = J("src/calc.json")
+EMPF, REGELN = J("src/empfehlungen.json"), J("src/regeln.json")
 DIST = os.path.join(ROOT, "dist")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-import veraltet, app_shell, app_lazy, datenlage
+import veraltet, app_shell, app_lazy, datenlage, empfehlung
 TODAY = datetime.datetime.now(zoneinfo.ZoneInfo("Europe/Berlin")).date()  # auch der Neujahrslauf zählt nach deutscher Zeit
 # Stand kommt als JJJJ-MM-TT oder TT.MM.JJJJ, angezeigt und gerechnet wird mit TT.MM.JJJJ
 CFG["updated"] = re.sub(r"^(\d{4})-(\d{2})-(\d{2})$", r"\3.\2.\1", CFG["updated"])
@@ -41,6 +42,10 @@ def eur(v):
 def num(v, d=1):
     if v is None: return "–"
     return f"{v:.{d}f}".replace(".", ",")
+
+def pkt(v):
+    """Einzige Rundung der Punktzahl: ganze Punkte, ab ,5 aufwärts. Suche, Seiten und Titel bekommen die fertige Zahl."""
+    return math.floor(v + .5)
 
 BRAND_GROUPS = {"in-ear", "over-ear", "sport-hp", "studio-hp", "consoles", "watches", "chargers", "cables"}
 def full_name(g, p):
@@ -91,13 +96,16 @@ for g in GROUPS:
         p["_slug"] = sl
         p["_key"] = f"{g['id']}/{sl}"
         p["_url"] = f"/{g['sect']}/{g['id']}/{sl}/"
-    order = sorted(g["products"], key=lambda p: -p["_x"])
+    # Geräte ohne Wertung (alles geschätzt) stehen ohne Punkte am Ende, nach Preis
+    order = sorted(g["products"], key=lambda p: (p["_dl"]["none"], (p.get("mp") or 1e9) if p["_dl"]["none"] else -p["_x"]))
+    g["_none"] = all(p["_dl"]["none"] for p in order)
     g["_order"] = order
     # Feste Plätze nur für Geräte mit ausreichender Datenlage, vorläufige bleiben nach Punkten einsortiert
     firm = [p for p in order if not p["_prov"]]
     for i, p in enumerate(order): p["_pos"], p["_rank"] = i + 1, None
     for r, p in enumerate(firm, 1): p["_rank"] = r
-    g["_firm"], g["_top"] = firm, firm[:3] or order[:3]
+    g["_firm"], g["_top"] = firm, firm[:3] or [p for p in order if not p["_dl"]["none"]][:3]
+    g["_med"] = empfehlung.median(g)
     # Gleichstand: alle Geräte, die weniger als 1 Punkt hinter Platz 1 liegen (ungerundet)
     lead = [p for p in firm if firm[0]["_x"] - p["_x"] < 1]
     g["_tie"] = lead if len(lead) > 1 else []
@@ -192,7 +200,9 @@ def price_home(p):
     if is_gone(p) or not d or veraltet.price_is_old(p, TODAY): return f'<span class="muted">{gone_mark(p) or "Kein aktueller Preis"}</span>'
     return f'<span data-hp="{d.isoformat()}">ca. <b class="num">{eur(p["mp"])}</b>{price_marks(p)}</span>'
 
-def tier(v): return 1 if v >= 85 else 2 if v >= 70 else 3 if v >= 55 else 4
+def tier(v, p=None):
+    """Farbstufe. Vorläufige Wertungen (p) sind immer grau (0)."""
+    return 0 if p and p["_prov"] else 1 if v >= 85 else 2 if v >= 70 else 3 if v >= 55 else 4
 
 def note_of(v):
     """Schulnote wie in der Original-Seite (noteOf)."""
@@ -208,12 +218,14 @@ def est(p):
 
 def shares(p):
     """Datenlage neben der Punktzahl: Anteile an der gewichteten Wertung."""
+    if p["_dl"]["none"]: return ""
     t = "Anteil an der gewichteten Wertung. Messwerte & Datenblatt: gemessen oder Angabe des Herstellers. Tests: Einstufung nach verlinkten Testberichten. Ohne verlinkten Test: unsere Einstufung, für die beim Gerät noch kein Test verlinkt ist."
     return f'<span class="dl" title="{e(t)}">' + "".join(f'<i{" class=g" if "eschätzt" in x else ""}>{e(x)}</i>' for x in datenlage.shares_text(p["_dl"], "|").split("|")) + "</span>"
 
 def sc(p, small=True):
     v = p["_x"]
-    return f'<span class="scw"><span class="sc{" sm" if small else ""} t{tier(v)}" title="{num(v)} von 100 Punkten">{round(v)}</span>{est(p)}</span>'
+    if p["_dl"]["none"]: return f'<span class="scw"><span class="sc none t0" title="{datenlage.NONE_T}">Noch keine Wertung</span></span>'
+    return f'<span class="scw"><span class="sc{" sm" if small else ""} t{tier(v, p)}" title="{pkt(v)} von 100 Punkten">{pkt(v)}</span>{est(p)}</span>'
 
 def medal(r):
     if not r: return f'<span class="medal pv" title="{PROV}, kein fester Platz">≈</span>'
@@ -235,7 +247,7 @@ def best_avail(g):
 
 def avail_text(g, link=False):
     p = best_avail(g)
-    return f'Bestes lieferbares Gerät: {names([p], link)}, Platz {p["_rank"]} mit {num(p["_x"])} Punkten, {price_line(p)}' if p else ""
+    return f'Bestes lieferbares Gerät: {names([p], link)}, Platz {p["_rank"]} mit {pkt(p["_x"])} Punkten, {price_line(p)}' if p else ""
 
 def price_tip(ps, link=False):
     """Preis-Tipp: das günstigste Gerät der Gruppe. Verglichen werden nur Preise, die höchstens 30 Tage alt sind, mindestens zwei.
@@ -259,9 +271,14 @@ def price_tip(ps, link=False):
     return f' <span data-tipd="{min(veraltet.price_date(p) for p in used).isoformat()}">{s}</span>'
 
 def first_label(p):
-    """„Testsieger“ heißt Platz 1 nur, wenn beim Gerät ein Test verlinkt und es lieferbar ist."""
-    if is_gone(p): return "Platz 1, nicht lieferbar"
-    return "Testsieger" if p["_dl"]["linked"] else "Platz 1"
+    """Unser erster Platz heißt überall gleich. „Testsieger“ steht nur bei Geräten, die ein fremder Test so nennt (test_wins)."""
+    return "Platz 1, nicht lieferbar" if is_gone(p) else FIRST
+
+FIRST = "Platz 1 im Kompass"
+def test_wins(g, p):
+    """Zeile „Testsieger bei …“ mit Link, nur aus src/regeln.json und nur, wenn der Link auch beim Gerät steht."""
+    L = [(n, u) for n, u in REGELN["testsieger"].get(f"{g['id']}|{p['n']}", []) if any(x[2] == u for x in p.get("ext") or [])]
+    return "".join(f'<p class="src twin">Testsieger bei <a href="{e(u)}" rel="nofollow noopener" target="_blank">{e(n)}</a></p>' for n, u in L)
 
 def top_label(g): return TIE if g["_tie"] else first_label(g["_top"][0])
 
@@ -275,11 +292,12 @@ def tie_box(g):
 
 def rank_text(g, p, of=False):
     """„Platz 3 (gleichauf)“, mit of=True samt Größe der Liste. Vorläufige Wertungen haben keinen festen Platz."""
+    if p["_dl"]["none"]: return "Noch keine Wertung"
     if p["_prov"]: return f"{PROV}, ohne festen Platz" if of else PROV
     return f'Platz {p["_rank"]}' + (" (gleichauf)" if p in g["_tie"] else "") + ((f' von {len(g["_firm"])}' + (" mit fester Wertung" if len(g["_firm"]) < len(g["_order"]) else "")) if of else "")
 
 # ---------- Layout ----------
-CSS_V = "13"
+CSS_V = "14"
 ICON_SEARCH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>'
 
 def price_stand(*ps):
@@ -359,11 +377,11 @@ _all = [s["k"] for g in GROUPS for i in g["_calc"]["items"] for c in i["c"] for 
 PCT_CALC = round(sum(k in "ma" for k in _all) / len(_all) * 100)
 HONEST = f"Die Wertung besteht aus Messwerten, Testurteilen und markierten Schätzungen. Wir machen keine eigenen Labortests. Rund {PCT_CALC} % der Einzelpunkte sind aus Mess- und Datenblattwerten berechnet. Der Rechenweg steht bei jedem Gerät."
 NOLAB = "Der Technik Kompass macht keine eigenen Labortests."
-PROV_RULE = f"Ist mehr als {datenlage.MAX_EST} % einer Wertung geschätzt oder eine Kategorie mit mindestens {datenlage.CAT_MIN} % Gewicht komplett geschätzt, gilt sie als vorläufig und bekommt keinen festen Platz. Das gilt auch, wenn weder ein Messwert noch ein verlinkter Test dahintersteht."
+PROV_RULE = f"Sind mehr als {datenlage.MAX_EST} % einer Wertung geschätzt oder ohne verlinkten Test, gilt sie als vorläufig und bekommt keinen festen Platz. Das gilt auch, wenn eine Kategorie mit mindestens {datenlage.CAT_MIN} % Gewicht komplett geschätzt ist. Ist alles geschätzt, zeigen wir gar keine Punktzahl."
 
-def bar(v, mx=10):
-    pct = max(0, min(100, v / mx * 100))
-    t = 1 if pct >= 85 else 2 if pct >= 70 else 3 if pct >= 55 else 4
+def bar(v, p=None):
+    pct = max(0, min(100, v * 10))
+    t = tier(pct, p)
     return f'<i class="bar"><u class="b{t}" style="width:{pct:.0f}%"></u></i>'
 
 def back_link(url, label):
@@ -380,9 +398,9 @@ def product_card(g, p, cat=False, rank=True, first=False, top=False, home=False)
 def sub_list(g, p):
     """Teilwertungen als kurze Liste (Punkte von 10), für Karten."""
     cats = g.get("_cats") or []
-    if not cats or not p.get("_ca"): return ""
+    if not cats or not p.get("_ca") or p["_dl"]["none"]: return ""
     return ('<span class="psub" aria-label="Teilwertungen von 10">'
-            + "".join(f'<span><em>{e(c)}</em><b class="v{tier(p["_ca"][ci] * 10)}">{num(p["_ca"][ci])}</b></span>' for ci, c in enumerate(cats)) + '</span>')
+            + "".join(f'<span><em>{e(c)}</em><b class="v{tier(p["_ca"][ci] * 10, p)}">{num(p["_ca"][ci])}</b></span>' for ci, c in enumerate(cats)) + '</span>')
 
 def sec_art(sid, cls="art"):
     src = VIS["sections"].get(sid)
@@ -408,6 +426,10 @@ def pl_scores(g):
     med = v[len(v) // 2] if v else None
     return [p["_x"] - max(-2.5 * PL_K, min(2.5 * PL_K, PL_K * math.log2(x / med))) if x and med else p["_x"] - 5 for p, x in zip(g["products"], ps)]
 
+for g in GROUPS:
+    if g["id"] not in EMPF: raise SystemExit(f"src/empfehlungen.json: Liste {g['id']} fehlt")
+    g["_emp"] = empfehlung.build(g, EMPF[g["id"]], pl_scores(g))
+
 def build_group(g):
     s = SECT[g["sect"]]
     order = g["_order"]
@@ -417,12 +439,13 @@ def build_group(g):
     many = BEST.get(g["id"], (t, t))[1]
     top, firm = g["_top"], g["_firm"]
     nprov = len(order) - len(firm)
-    above = [p for p in order if p["_prov"] and firm and p["_x"] > firm[0]["_x"]]
-    lead = (f"{len(order)} {many} im Vergleich, bewertet nach fester Formel aus Messwerten, Testurteilen und markierten Schätzungen. "
+    above = [p for p in order if p["_prov"] and not p["_dl"]["none"] and firm and p["_x"] > firm[0]["_x"]]
+    lead = (f"{len(order)} {many} im Vergleich" + (". " if g["_none"] else ", bewertet nach fester Formel aus Messwerten, Testurteilen und markierten Schätzungen. ")
             + (f"{TIE}: {', '.join(p['_full'] for p in g['_tie'])}. Sie trennt weniger als 1 Punkt." if g["_tie"]
-               else f"Platz 1 hat {top[0]['_full']} mit {num(top[0]['_x'])} von 100 Punkten, ist aber nicht lieferbar. Bestes lieferbares Gerät ist {best_avail(g)['_full']} mit {num(best_avail(g)['_x'])} Punkten." if best_avail(g)
-               else f"{first_label(top[0])} ist {top[0]['_full']} mit {num(top[0]['_x'])} von 100 Punkten." if firm
-               else f"Alle Wertungen sind noch vorläufig, deshalb gibt es keinen festen Platz 1. Die meisten Punkte hat derzeit {top[0]['_full']} ({num(top[0]['_x'])} von 100).")
+               else f"Platz 1 hat {top[0]['_full']} mit {pkt(top[0]['_x'])} von 100 Punkten, ist aber nicht lieferbar. Bestes lieferbares Gerät ist {best_avail(g)['_full']} mit {pkt(best_avail(g)['_x'])} Punkten." if best_avail(g)
+               else f"{first_label(top[0])} ist {top[0]['_full']} mit {pkt(top[0]['_x'])} von 100 Punkten." if firm
+               else "Es gibt noch keine Wertung, weil Tests fehlen. Die Geräte sind nach Preis sortiert." if g["_none"]
+               else f"Alle Wertungen sind noch vorläufig, deshalb gibt es keinen festen Platz 1. Die meisten Punkte hat derzeit {top[0]['_full']} ({pkt(top[0]['_x'])} von 100).")
             + (f" {len(above)} {'Gerät hat' if len(above) == 1 else 'Geräte haben'} mehr Punkte, aber nur eine vorläufige Wertung." if above else ""))
     cats = g["_cats"]
     pf = g["profiles"][0]
@@ -430,15 +453,17 @@ def build_group(g):
     wi = sorted(range(len(cats)), key=lambda i: -pf["w"][i])[:3] if len(pf["w"]) == len(cats) else list(range(min(3, len(cats))))
     prices = sorted(p["mp"] for p in order if p.get("mp"))
     rows, pl = [], pl_scores(g)
+    weak = lambda p: p["_x"] < g["_med"]  # unter dem mittleren Punktwert: in der Sortierung nach Preis-Leistung unter „Schwächere Wertung“
     for n, p in enumerate(listed, 1):
         if firm and nprov and n == len(firm) + 1:
-            rows.append(f'<li class="rl-div" data-div><b>Vorläufige Wertungen ({nprov})</b><span>Diese Geräte sind noch nicht genug getestet, ein Teil der Punkte ist geschätzt. Sobald Messwerte oder Tests da sind, rücken sie mit festem Platz nach oben.</span></li>')
-        mini = "".join(f'<span class="sub"><em>{e(cats[ci])}</em><b class="v{tier(p["_ca"][ci] * 10)}">{num(p["_ca"][ci])}</b>{bar(p["_ca"][ci])}</span>' for ci in range(len(cats)))
+            rows.append(f'<li class="rl-div" data-div><b>Vorläufige Wertungen ({nprov})</b><span>Bei diesen Geräten ist zu viel geschätzt oder noch kein Test verlinkt. Sobald Messwerte oder Tests da sind, rücken sie mit festem Platz nach oben.</span></li>')
+        mini = "".join(f'<span class="sub"><em>{e(cats[ci])}</em><b class="v{tier(p["_ca"][ci] * 10, p)}">{num(p["_ca"][ci])}</b>{bar(p["_ca"][ci], p)}</span>' for ci in range(len(cats))) if not p["_dl"]["none"] else ""
         mp = p.get("mp")
         val = f"{pl[p['_i']]:.3f}" if not is_gone(p) else "-999"  # nicht lieferbar: ans Ende
-        rows.append(f'<li class="rr" data-r="{n}"{" data-pv" if p["_prov"] else ""}{" data-gone" if is_gone(p) else ""} data-p="{mp or ""}" data-v="{val}"><a href="{p["_url"]}"><span class="rk{" pv" if p["_prov"] else ""}">{p["_rank"] or "Vor­läufig"}</span>{pic(g, p)}'
+        rows.append(f'<li class="rr" data-r="{n}"{" data-pv" if p["_prov"] else ""}{" data-gone" if is_gone(p) else ""}{" data-weak" if weak(p) else ""} data-p="{mp or ""}" data-v="{val}"><a href="{p["_url"]}"><span class="rk{" pv" if p["_prov"] else ""}">{p["_rank"] or "Vor­läufig"}</span>{pic(g, p)}'
                     f'<span class="nm"><b>{e(p["_full"])}</b><small>{e(p.get("s",""))}{(" · " + str(p["y"])) if p.get("y") else ""}</small></span>'
-                    f'<span class="pr">{eur(mp) if mp else "–"}{(price_marks(p) + gone_mark(p) + ("" if is_gone(p) else price_old(p)) + ("" if is_gone(p) or veraltet.price_is_old(p, TODAY) or _mark(p) else "<small data-mp>ca. Marktpreis</small>")) if mp else gone_mark(p)}</span>{sc(p, False)}{shares(p)}<span class="subs" style="--n:{len(cats)}" aria-label="Teilwertungen von 10">{mini}</span></a></li>')
+                    f'<span class="pr">{eur(mp) if mp else "–"}{(price_marks(p) + gone_mark(p) + ("" if is_gone(p) else price_old(p)) + ("" if is_gone(p) or veraltet.price_is_old(p, TODAY) or _mark(p) else "<small data-mp>ca. Marktpreis</small>")) if mp else gone_mark(p)}</span>{sc(p, False)}{shares(p)}{f'<span class="subs" style="--n:{len(cats)}" aria-label="Teilwertungen von 10">{mini}</span>' if mini else ""}</a></li>')
+    if any(map(weak, listed)): rows.append('<li class="rl-div" data-divw hidden><b>Schwächere Wertung</b><span>Diese Geräte liegen unter dem mittleren Punktwert der Liste. Ein kleiner Preis allein macht sie nicht zum guten Kauf.</span></li>')
     # Preis-Filter: sinnvolle Stufen aus den vorhandenen Preisen
     steps = []
     if len(prices) >= 5:
@@ -449,50 +474,47 @@ def build_group(g):
             if v not in steps: steps.append(v)
     flt = ('<label>Bis <select aria-label="Höchstpreis"><option value="">jeder Preis</option>'
            + "".join(f'<option value="{v}">{eur(v)}</option>' for v in steps) + '</select></label>') if steps else ""
-    ranking = f"""<div data-rank><div class="tools"><div class="seg" role="group" aria-label="Sortieren"><button type="button" data-sort="score" aria-pressed="true">Wertung</button><button type="button" data-sort="price" aria-pressed="false">Preis</button><button type="button" data-sort="value" aria-pressed="false">Preis-Leistung</button></div>
+    ranking = f"""<div data-rank><div class="tools"><div class="seg" role="group" aria-label="Sortieren"><button type="button" data-sort="score" aria-pressed="true">{"Standard" if g["_none"] else "Wertung"}</button><button type="button" data-sort="price" aria-pressed="false">Preis</button>{"" if g["_none"] else '<button type="button" data-sort="value" aria-pressed="false">Preis-Leistung</button>'}</div>
 {flt}{f'<label class="ck"><input type="checkbox" data-firm checked> Nur feste Wertungen</label>' if firm and nprov else ""}<span class="small muted" data-cnt>{len(order)} von {len(order)}</span></div>{'<p class="pvn" data-pvn hidden><span></span> <button type="button" class="btn ghost sm"></button></p>' if firm and nprov else ""}
 <ol class="rl">{''.join(rows)}</ol><p class="empty" hidden>Mit dieser Auswahl gibt es hier kein Gerät.</p></div>"""
     trows = []
     for p in listed:
+        if p["_dl"]["none"]: continue
         cells = "".join(f'<td class="n">{num(p["_ca"][ci])}</td>' for ci, c in enumerate(cats))
-        trows.append(f'<tr><td class="n">{p["_rank"] or "vorl."}</td><th scope="row"><a href="{p["_url"]}">{e(p["_full"])}</a></th><td class="n tot">{round(p["_x"])}</td>{cells}<td class="n">{eur(p.get("mp")) or "–"}</td></tr>')
+        trows.append(f'<tr><td class="n">{p["_rank"] or "vorl."}</td><th scope="row"><a href="{p["_url"]}">{e(p["_full"])}</a></th><td class="n tot">{pkt(p["_x"])}</td>{cells}<td class="n">{eur(p.get("mp")) or "–"}</td></tr>')
     table = (f'<div class="tbox"><table class="rank"><thead><tr><th class="n">#</th><th>Gerät</th><th class="n">Punkte</th>'
              + "".join(f'<th class="n">{e(c)}</th>' for c in cats) + '<th class="n">Preis</th></tr></thead><tbody>' + "".join(trows) + "</tbody></table></div>")
     uses = ""
-    if g.get("uses"):
-        items = []
-        for u in g["uses"]:
-            if len(u) >= 3:
-                pm = next((p for p in g["products"] if u[1] in (p["n"], p["_full"])), None)
-                if pm:
-                    items.append(f'<a class="use" href="{pm["_url"]}">{pic(g, pm)}<span><span class="k">{e(u[0])}</span><b>{e(pm["_full"])}</b><span class="d">{e(u[2])}</span>{gone_mark(pm)}</span></a>')
-        if items: uses = f'<section class="sec wrap" id="wofuer"><div class="sec-h"><div><h2>Am besten für …</h2><p>Die Stärksten in einzelnen Disziplinen.</p></div></div><div class="uses">{"".join(items)}</div></section>'
+    if g["_emp"]:
+        items = [f'<a class="use" href="{o["p"]["_url"]}">{pic(g, o["p"])}<span><span class="k">{e(" · ".join(o["fuer"]))}</span><b>{e(o["p"]["_full"])}</b><span class="d">{e(" ".join(o["text"]))}</span><span class="d">{pkt(o["p"]["_x"])} Punkte · {price_line(o["p"])}</span></span></a>' for o in g["_emp"]]
+        uses = f'<section class="sec wrap" id="wofuer"><div class="sec-h"><div><h2>Am besten für …</h2><p>Bei jedem Update neu berechnet: jeweils das beste lieferbare Gerät mit fester Wertung.</p></div></div><div class="uses">{"".join(items)}</div></section>'
     method = "".join(f'<div class="mth"><b>{e(c["n"])}<span>{round(w / sw * 100)} %</span></b><p>{e(c.get("m",""))}</p></div>' for c, w in zip(g["cats"], pf["w"]))
     notes = "".join(f"<li>{e(n)}</li>" for n in g.get("notes", []))
     srcs = "".join(f'<li><a href="{e(u)}" rel="nofollow noopener" target="_blank">{e(n)}</a></li>' for n, u in g.get("sources", [])[:40])
     duels = [f'<a href="{duel_url(a, b)}">{e(a["_full"])} vs. {e(b["_full"])}</a>' for a, b in duel_pairs(g)]
     others = [x for x in groups_of(g["sect"]) if x is not g]
-    w = top[0]
-    jump = '<a href="#top3">Top 3</a><a href="#rangliste">Rangliste</a>' + ('<a href="#wofuer">Am besten für</a>' if uses else '') + ('<a href="#vergleiche">Vergleiche</a>' if duels else '') + '<a href="#methode">So wird gewertet</a>'
+    w = top[0] if top else None
+    jump = '<a href="#top3">' + ('Überblick' if g["_none"] else 'Top 3') + '</a><a href="#rangliste">Rangliste</a>' + ('<a href="#wofuer">Am besten für</a>' if uses else '') + ('<a href="#vergleiche">Vergleiche</a>' if duels else '') + '<a href="#methode">So wird gewertet</a>'
     if g["_tie"]:
         win_box = (f'<div class="winner tie"><span class="tr" aria-hidden="true">≈</span><div><b>{TIE}</b>'
-                   + "".join(f'<span class="tr-i"><a href="{p["_url"]}">{e(p["_full"])}</a> · {num(p["_x"], 2)} Punkte{" · ≈ teils geschätzt" if p["_est"] else ""} · {price_line(p)}</span>' for p in g["_tie"])
+                   + "".join(f'<span class="tr-i"><a href="{p["_url"]}">{e(p["_full"])}</a> · {pkt(p["_x"])} Punkte{" · ≈ teils geschätzt" if p["_est"] else ""} · {price_line(p)}</span>' for p in g["_tie"])
                    + f'<span class="tip">{price_tip(g["_tie"], True)}</span></div></div>')
+    elif g["_none"]: win_box = f'<div class="tiebox"><b>{datenlage.NONE_T}</b><span>Für diese Geräte haben wir noch keine Messwerte und keine verlinkten Tests. Darum gibt es hier keine Punkte und keine Plätze.</span></div>'
     elif not firm:
         win_box = f'<div class="tiebox"><b>≈ {PROV}</b><span>{e(datenlage.why_prov(w["_dl"]))} Das betrifft hier alle Geräte, darum gibt es keine festen Plätze.</span></div>'
     else:
         w = best_avail(g) or w
-        win_box = (f'<div class="tiebox"><b>{e(top[0]["_full"])}: {first_label(top[0])}</b><span>Das Gerät hat die meisten Punkte ({num(top[0]["_x"])}), ist aber nicht mehr regulär im Handel.</span></div>' if w is not top[0] else "")
-        win_box += f"""<div class="winner"><span class="tr" aria-hidden="true">🏆</span><div><b>{first_label(w) if w is top[0] else "Bestes lieferbares Gerät"}: {e(w['_full'])}</b><span>{num(w['_x'])} von 100 Punkten{" · ≈ teils geschätzt" if w["_est"] else ""} · {price_line(w)}</span></div>{buy_buttons(w, True)}</div>"""
+        win_box = (f'<div class="tiebox"><b>{e(top[0]["_full"])}: {first_label(top[0])}</b><span>Das Gerät hat die meisten Punkte ({pkt(top[0]["_x"])}), ist aber nicht mehr regulär im Handel.</span></div>' if w is not top[0] else "")
+        win_box += f"""<div class="winner"><span class="tr" aria-hidden="true">🏆</span><div><b>{first_label(w) if w is top[0] else "Bestes lieferbares Gerät"}: {e(w['_full'])}</b><span>{pkt(w['_x'])} von 100 Punkten{" · ≈ teils geschätzt" if w["_est"] else ""} · {price_line(w)}</span></div>{buy_buttons(w, True)}</div>"""
     body = f"""<div class="wrap"><header class="phead"><div><p class="kicker">{e(s['n'])} · Rangliste {YEAR}</p><h1>{e(h1)}</h1><p class="lead">{e(lead)}</p>
 <div class="facts"><span>{len(order)} Geräte</span><span>{len(cats)} Kategorien</span>{f'<span>{eur(prices[0])} bis {eur(prices[-1])}</span>' if prices else ''}<span>Stand {e(CFG['updated'])}</span></div></div>{group_art(g)}</header></div>
 <nav class="jump" aria-label="Abschnitte"><div class="wrap jump-in">{jump}</div></nav>
-<section class="sec wrap" id="top3"><div class="sec-h"><div><h2>Die Top 3</h2><p>{'Die drei Geräte mit den meisten Punkten' + (' und fester Wertung' if nprov else '') if firm else 'Die meisten Punkte, alle Wertungen noch vorläufig'}.</p></div></div>
-<div class="podium">{''.join(product_card(g, p, first=(i == 0)) for i, p in enumerate(top))}</div>
+<section class="sec wrap" id="top3">{"" if g["_none"] else f"""<div class="sec-h"><div><h2>Die Top 3</h2><p>{'Die drei Geräte mit den meisten Punkten' + (' und fester Wertung' if nprov else '') if firm else 'Die meisten Punkte, alle Wertungen noch vorläufig'}.</p></div></div>
+<div class="podium">{''.join(product_card(g, p, first=(i == 0)) for i, p in enumerate(top))}</div>"""}
 {win_box}</section>
-<section class="sec wrap" id="rangliste"><div class="sec-h"><div><h2>Komplette Rangliste</h2><p>Sortiere nach Wertung, Preis oder Preis-Leistung. Tippe ein Gerät an für alle Details.</p></div></div>
-{f'<div class="tiebox"><b>≈ {nprov} von {len(order)} Wertungen sind vorläufig</b><span>{PROV_RULE} {"Die Liste zeigt zuerst nur feste Wertungen, vorläufige kannst du einblenden." if firm else "Sortiert sind alle nach Punkten."}</span></div>' if nprov else ''}{ranking}
-<details class="box"><summary>Alle Teilnoten als Tabelle</summary><div><p class="small muted">Teilnoten von 1 bis 10. Die Gesamtpunkte gewichten sie wie unter „So wird gewertet“.</p>{table}</div></details></section>
+<section class="sec wrap" id="rangliste"><div class="sec-h"><div><h2>Komplette Rangliste</h2><p>{"Sortiert nach Preis." if g["_none"] else "Sortiere nach Wertung, Preis oder Preis-Leistung."} Tippe ein Gerät an für alle Details.</p></div></div>
+{f'<div class="tiebox"><b>≈ {nprov} von {len(order)} {"Wertungen sind" if nprov != 1 else "Wertung ist"} vorläufig</b><span>{PROV_RULE} {"Die Liste zeigt zuerst nur feste Wertungen, vorläufige kannst du einblenden." if firm else "Sortiert sind alle nach Punkten."}</span></div>' if nprov and not g["_none"] else ''}{ranking}
+{f'<details class="box"><summary>Alle Teilnoten als Tabelle</summary><div><p class="small muted">Teilnoten von 1 bis 10. Die Gesamtpunkte gewichten sie wie unter „So wird gewertet“.</p>{table}</div></details>' if trows else ""}</section>
 {uses}
 {('<section class="sec wrap" id="vergleiche"><div class="sec-h"><div><h2>Beliebte Vergleiche</h2><p>Die Top-Geräte im direkten Duell.</p></div></div><div class="chips">' + ''.join(duels) + '</div></section>') if duels else ''}
 <section class="sec wrap" id="methode"><div class="sec-h"><div><h2>So wird gewertet</h2><p>Feste Kategorien mit festen Gewichten. <a href="/methode/">Mehr zur Formel</a> · <a href="/app/#{g["id"]}">Gewichtung selbst einstellen</a></p></div></div><div class="method">{method}</div>
@@ -503,7 +525,7 @@ def build_group(g):
     ld = {"@context": "https://schema.org", "@type": "ItemList", "name": h1, "itemListElement": [
         {"@type": "ListItem", "position": i, "url": DOMAIN + p["_url"], "name": p["_full"]} for i, p in enumerate((firm or order)[:10], 1)]}
     page(g["_url"], f"{h1}: Rangliste & Vergleich | {CFG['site_name']}",
-         (f"{h1} im Vergleich: {', '.join(p['_full'] for p in g['_tie'])} gleichauf an der Spitze. " if g["_tie"] else f"{h1} im Vergleich: {top[0]['_full']} vor {top[1]['_full'] if len(top)>1 else ''}. ") + f"Offene Formel, aktuelle Preise, Stand {CFG['updated']}."[:158],
+         (f"{h1} im Vergleich: {', '.join(p['_full'] for p in g['_tie'])} gleichauf an der Spitze. " if g["_tie"] else f"{h1} im Vergleich. " if len(top) < 2 else f"{h1} im Vergleich: {top[0]['_full']} vor {top[1]['_full']}. ") + f"Offene Formel, aktuelle Preise, Stand {CFG['updated']}."[:158],
          body, crumbs=[("Start", "/"), (s["n"], f"/{s['id']}/"), (t, g["_url"])], jsonld=ld, sect=s["id"], lastmod=price_stand(*order))
 
 # ---------- Preisverlauf ----------
@@ -532,23 +554,30 @@ def price_chart(p):
 # ---------- Rechenweg ----------
 def calc_html(g, p):
     """Rechenweg je Kategorie aus src/calc.json. Gerechnet wird mit ungerundeten Werten, angezeigt gerundet."""
+    if p["_dl"]["none"]: return f'<div class="tiebox"><b>{datenlage.NONE_T}</b><span>Bisher gibt es weder Messwerte noch einen verlinkten Test. Darum zeigen wir keine Punkte und keinen Rechenweg.</span></div>'
     C = g["_calc"]; sw = sum(C["w"]) or 1
     out, parts = [], []
     for ci, (c, r) in enumerate(zip(C["cats"], p["_calc"])):
         wsum = sum(w for _, w in c["subs"]) or 1
         rows = []
         for (n, w), s in zip(c["subs"], r["s"]):
+            if not w: continue  # zählt nicht mit
             ap = "≈ " if s.get("e") else ""
-            src = "keine Angabe"; val = "keine Angabe"; how = ""
-            if s["k"] == "m":
+            src = "Quelle fehlt"; val = ""; how = ""
+            if s["k"] == "m" and s["l"] == "Schutzklasse":  # der Rechenwert (z. B. 48 für IPX8) ist keine Schutzklasse
+                val = f'{e((p.get("sp") or {}).get("Schutz") or "fehlt")}<small>Schutzklasse</small>'; src = "Datenblatt"
+                how = f'Einstufung der Schutzklasse: {num(s["v"])} Punkte'
+            elif s["k"] == "m":
                 val = f'{ap}{de(s["m"])} {e(s["u"])}'.strip() + f'<small>{e(s["l"])}</small>'
                 if s.get("q"): src = f'<a href="{e(s["q"][1])}" rel="nofollow noopener" target="_blank">{e(s["q"][0])}</a>' if s["q"][1] else e(s["q"][0])
                 elif s.get("n"): src = e(s["n"])
                 how = ("Geschätzt: " if s.get("e") else "Formel: ") + e(s["txt"])
             elif s["k"] == "a": val, src, how = "abgeleitet", "andere Unterpunkte", "Rechnung: " + e(s["txt"])
-            elif s["k"] == "f": how = ("Geschätzt: " if s.get("e") else "Fester Wert: ") + e(s["txt"])
-            else: how = ("Geschätzt: " + re.sub("^geschätzt ", "", e(s["txt"]))) if s.get("e") else "Testurteil ohne einzelnen Messwert" if p["_dl"]["linked"] else "Einstufung ohne verlinkten Test"
-            rows.append(f'<tr><th scope="row">{e(n)}<small>{how}</small></th><td data-l="Messwert">{val}</td><td data-l="Quelle">{src}</td>'
+            elif s["k"] == "f": val, how = "Geschätzt" if s.get("e") else "Fester Wert", e(s["txt"])
+            elif s.get("e"): val, how = "Geschätzt", re.sub("^geschätzt ", "", e(s["txt"]))
+            else: val = "Einstufung nach Tests" if p["_dl"]["linked"] else "Einstufung ohne verlinkten Test"
+            cells = f'<td data-l="Messwert">{val}</td><td data-l="Quelle">{src}</td>' if s["k"] in "ma" else f'<td class="ein" colspan="2">{val}</td>'
+            rows.append(f'<tr><th scope="row">{e(n)}{f"<small>{how}</small>" if how else ""}</th>{cells}'
                         f'<td class="n" data-l="Messpunkte" data-v="{s["v"]}">{ap}{num(s["v"])}</td><td class="n" data-l="Gewicht" data-w="{w / wsum:.6f}">{de(w / wsum * 100)} %</td>'
                         f'<td class="n" data-l="Ergebnis">{num(s["v"] * w / wsum, 2)}</td></tr>')
         cw = C["w"][ci] / sw; e_ = [bool(s.get("e")) for (_, w), s in zip(c["subs"], r["s"]) if w]
@@ -558,13 +587,13 @@ def calc_html(g, p):
             norm = (f'<li><b>Marktvergleich</b> (bestes Gerät dieser Art = 10): 10 − ({num(c["best"], 3)} − {num(r["raw"], 3)}) × {num(c["kk"], 3)} = {num(min(10, lin), 2)}'
                     + (f'. Unter 4 Punkten zählt nur der halbe Abstand: 4 − (4 − {num(lin, 2)}) ÷ 2 = {num(r["r"], 2)}' if lin < 4 else "") + (" (mindestens 1)" if lin < 4 and r["r"] <= 1 else "") + '</li>')
         else: norm = ""
-        out.append(f'<details class="box calc" data-raw="{r["raw"]}" data-best="{c["best"]}" data-k="{c["kk"]}" data-r="{r["r"]}" data-cw="{cw:.6f}"><summary><span class="mrow"><span class="l">{e(c["n"])}<small>zählt {de(cw * 100)} %{" · ≈ geschätzt" if e_ and all(e_) else " · ≈ teils geschätzt" if any(e_) else ""}</small></span><span class="v">{num(r["r"])}</span>{bar(r["r"])}</span></summary>'
+        out.append(f'<details class="box calc" data-raw="{r["raw"]}" data-best="{c["best"]}" data-k="{c["kk"]}" data-r="{r["r"]}" data-cw="{cw:.6f}"><summary><span class="mrow"><span class="l">{e(c["n"])}<small>zählt {de(cw * 100)} %{" · ≈ geschätzt" if e_ and all(e_) else " · ≈ teils geschätzt" if any(e_) else ""}</small></span><span class="v">{num(r["r"])}</span>{bar(r["r"], p)}</span></summary>'
                    f'<div><table class="ct"><thead><tr><th>Unterpunkt</th><th>Messwert</th><th>Quelle</th><th class="n">Messpunkte</th><th class="n">Gewicht</th><th class="n">Ergebnis</th></tr></thead><tbody>{"".join(rows)}</tbody></table>'
                    f'<ul class="cs"><li><b>Summe der Unterpunkte</b>: {num(r["raw"], 3)}</li>{norm}<li><b>Anteil an der Gesamtwertung</b>: {num(r["r"], 2)} × {de(cw * 100)} % × 10 = {num(r["r"] * cw * 10, 2)} Punkte</li></ul></div></details>')
     total = " + ".join(f'{num(r * w * 10, 2)}' for _, r, w in parts)
     return (f'<div class="calcs">{"".join(out)}</div><div class="card csum" data-tot="{p["_x"]}"><b>Gesamt: {total} = {num(p["_x"], 2)} von 100 Punkten</b>'
-            f'<p>Oben auf der Seite steht der gerundete Wert {round(p["_x"])}. Gerechnet wird mit ungerundeten Zahlen, deshalb kann beim Nachrechnen die letzte Stelle abweichen.</p>'
-            f'<p>≈ heißt geschätzt. „Testurteil“ heißt: Für diesen Punkt ist kein einzelner Messwert hinterlegt, die Einstufung beruht auf Tests und Datenblatt. „Einstufung ohne verlinkten Test“ heißt: Beim Gerät ist noch kein Test verlinkt, der Punkt ist also nicht belegt. Alle Quellen der Liste stehen unter <a href="{g["_url"]}#methode">So wird gewertet</a>.</p></div>')
+            f'<p>Oben auf der Seite steht der gerundete Wert {pkt(p["_x"])}. Gerechnet wird mit ungerundeten Zahlen, deshalb kann beim Nachrechnen die letzte Stelle abweichen.</p>'
+            f'<p>≈ heißt geschätzt. „Einstufung nach Tests“ heißt: Für diesen Punkt ist kein einzelner Messwert hinterlegt, die Note beruht auf den verlinkten Tests und dem Datenblatt. „Einstufung ohne verlinkten Test“ heißt: Beim Gerät ist noch kein Test verlinkt, der Punkt ist also nicht belegt. Alle Quellen der Liste stehen unter <a href="{g["_url"]}#methode">So wird gewertet</a>.</p></div>')
 
 def de(v):
     """Zahl in deutscher Schreibweise ohne überflüssige Nullen."""
@@ -604,16 +633,19 @@ def build_product(g, p):
     big = datenlage.storage_hint(p)
     big = f'<p class="hint2"><b>Speicher-Tipp:</b> {e(big[0]["l"])} kostet mit ca. {eur(big[0]["p"])} weniger als {e(big[1]["l"])} mit ca. {eur(big[1]["p"])}. Prüfe beide Preise vor dem Kauf.</p>' if big else ""
     dl = p["_dl"]
-    dev = datenlage.deviation(p["_x"], g["_cats"], p["_ca"], dl, p)
+    dev = None if dl["none"] else datenlage.deviation(p["_x"], g["_cats"], p["_ca"], dl, p)
     dev = f'<div class="tiebox dev"><b>{e(dev["head"])}</b><span>{e(dev["why"])}</span></div>' if dev else ""
     h1 = p["_full"]
     v = p["_x"]
     lead_box = (f'<div class="tiebox"><b>≈ {TIE}</b>{tie_text(g, True)}</div>' if p in g["_tie"]
-                else f'<div class="tiebox win"><b>{"" if is_gone(p) else "🏆 "}{first_label(p)}</b><span>Mindestens 1 Punkt Vorsprung vor Platz 2.{"" if dl["linked"] else " Ein Test ist hier noch nicht verlinkt."} {avail_text(g, True)}</span></div>' if p["_rank"] == 1 and len(g["_firm"]) > 1
-                else f'<div class="tiebox"><b>≈ {PROV}</b><span>{e(datenlage.why_prov(dl))} Deshalb gibt es keinen festen Platz.</span></div>' if p["_prov"] else "")
+                else f'<div class="tiebox win"><b>{"" if is_gone(p) else "🏆 "}{first_label(p)}</b><span>Mindestens 1 Punkt Vorsprung vor Platz 2. {avail_text(g, True)}</span></div>' if p["_rank"] == 1 and len(g["_firm"]) > 1
+                else "" if dl["none"] else f'<div class="tiebox"><b>≈ {PROV}</b><span>{e(datenlage.why_prov(dl))} Deshalb gibt es keinen festen Platz.</span></div>' if p["_prov"] else "")
     ng, nl = note_of(v)
     uv, mp = p.get("uvp"), p.get("mp")
     save = f'<span class="save">{round((1 - mp / uv) * 100)} % unter UVP</span>' if uv and mp and mp < uv * 0.97 else ""
+    score = (f'<div class="tiebox"><b>{datenlage.NONE_T}</b><span>Sobald Messwerte oder Tests da sind, bekommt das Gerät Punkte und einen Platz.</span></div>' if dl["none"] else
+             f'<div class="scorebox"><div class="ring t{tier(v, p)}" style="--p:{v:.1f}"><div><b class="num">{pkt(v)}</b><span>von 100</span></div></div>'
+             f'<p>{f"<b>{PROV}</b>" if p["_prov"] else f"<b>Note {ng} ({nl})</b>{est(p)}"} {"ohne festen Platz" if p["_prov"] else rank_text(g, p, True)} · {e(t)} {shares(p)}<a href="#wertung">So setzt sich die Wertung zusammen</a></p></div>')
     is3d = (vis(g, p) or {}).get("kind") == "3d"
     stage = (f'<div class="stage"><span class="rk">{medal(p["_rank"])}{rank_text(g, p) if p["_prov"] else rank_text(g, p) + f' von {len(g["_firm"])}'}</span>{spinner(g, p)}'
              + (f'<span class="hint">{DRAG} Ziehen zum Drehen</span>' if is3d else "") + '</div>')
@@ -621,22 +653,21 @@ def build_product(g, p):
     jump = '<a href="#wertung">Wertung</a>' + ('<a href="#tests">Tests</a>' if tests else '') + ('<a href="#daten">Daten</a>' if spec else '') + '<a href="#alternativen">Alternativen</a>'
     body = f"""<div class="wrap"><section class="pd">{stage}
 <div class="pinfo"><p class="kicker">{e(t)}</p><h1>{e(h1)}</h1><p class="sub">{e(p.get('s',''))}{(' · ' + str(p['y'])) if p.get('y') else ''}</p>
-<div class="scorebox"><div class="ring t{tier(v)}" style="--p:{v:.1f}"><div><b class="num">{round(v)}</b><span>von 100</span></div></div>
-<p><b>Note {ng} ({nl})</b>{"" if p["_prov"] else est(p)} {rank_text(g, p, True)} · {e(t)} {shares(p)}<a href="#wertung">So setzt sich die Wertung zusammen</a></p></div>{lead_box}{dev}
+{score}{test_wins(g, p)}{lead_box}{dev}
 <div class="buybox"><div class="pr">{f'<b>{GONE}</b>' if is_gone(p) else f'<b class="num">{eur(mp)}</b>'}{f'<span class="uv">zuletzt ca. {eur(mp)}</span>' if is_gone(p) and mp else f'<s class="num">UVP {eur(uv)}</s>' if uv and mp and mp < uv else f'<span class="uv">UVP {eur(uv)}</span>' if mp and datenlage.over_uvp(p) else ''}{"" if is_gone(p) else save + price_marks(p) + price_old(p)}</div>
 {f'<p class="src">Varianten: {e(var)}</p>' if var else ''}{big}{buy_buttons(p)}<p class="src">{e(pn)}</p></div></div></section></div>
 <nav class="jump" aria-label="Abschnitte"><div class="wrap jump-in">{jump}</div></nav>
 <section class="sec wrap" id="wertung"><div class="sec-h"><div><h2>Rechenweg der Wertung</h2><p>Tippe eine Kategorie an: Unterpunkte, Messwerte, Quellen und Gewichte. {NOLAB}</p></div></div>{calc}
-<p class="muted small" style="margin:16px 0 0">Grundlage: {e(datenlage.basis_text(dl))}. {e((dq or {}).get("note",""))}</p>
+<p class="muted small" style="margin:16px 0 0">Grundlage: {e("Schätzungen" if dl["none"] else datenlage.basis_text(dl))}. {e((dq or {}).get("note",""))}</p>
 <div class="two" style="margin-top:20px">{chart}<div class="card"><h3>In der Rangliste</h3><p class="small muted" style="margin:0 0 12px">Teilnoten von 1 bis 10, gewichtet wie in der <a href="{g['_url']}#methode">Formel für {e(t)}</a>.</p><a class="btn ghost sm" href="{g['_url']}">Alle {len(order)} {e(BEST.get(g["id"], (t, t))[1])} ansehen</a></div></div></section>
 {('<section class="sec wrap" id="tests"><div class="two"><div class="card"><h3>Was fremde Tests sagen</h3><ul class="tests">' + ''.join(tests) + '</ul></div>' + (('<div class="card"><h3>Videos</h3><ul class="vids">' + vids + '</ul></div>') if vids else '') + '</div></section>') if tests else ''}
 {('<section class="sec wrap" id="daten"><div class="sec-h"><h2>Technische Daten</h2></div><div class="spec" data-fold="10" data-more="Alle technischen Daten anzeigen">' + spec + '</div></section>') if spec else ''}
 <section class="sec wrap" id="alternativen"><div class="sec-h"><div><h2>Direkt daneben in der Rangliste</h2><p>Ähnlich gute Geräte zum Vergleichen.</p></div><a class="more" href="{g['_url']}">Ganze Rangliste</a></div>
 <div class="grid">{''.join(product_card(g, x) for x in neigh)}</div>{('<h3 style="margin:28px 0 12px">Direkte Vergleiche</h3><div class="chips">' + vs + '</div>') if vs else ''}</section>
 <div class="wrap">{DISCLOSURE}</div>"""
-    after = (f'<div class="sticky-buy"><div><b>{e(h1)}</b><span>{round(v)} Punkte{" (vorläufig)" if p["_prov"] else " (≈)" if p["_est"] else ""} · {"nicht lieferbar" if is_gone(p) else eur(mp)}</span></div>'
+    after = (f'<div class="sticky-buy"><div><b>{e(h1)}</b><span>{"Noch keine Wertung" if dl["none"] else f"{pkt(v)} Punkte"}{"" if dl["none"] else " (vorläufig)" if p["_prov"] else " (≈)" if p["_est"] else ""} · {"nicht lieferbar" if is_gone(p) else eur(mp)}</span></div>'
              f'<a class="btn sm{" amz" if amazon_url(p) else ""}" href="{e(amazon_url(p) or idealo_url(p))}" rel="{"sponsored " if amazon_url(p) else ""}nofollow noopener" target="_blank">{"Bei Amazon*" if amazon_url(p) else "Preise"}</a></div>')
-    desc = (f"{h1} im Vergleich: {round(v)} von 100 Punkten, {rank_text(g, p) if p["_prov"] else rank_text(g, p) + f" von {len(g['_firm'])}"} ({t}). "
+    desc = (f"{h1} ({t}): noch keine Wertung, es fehlen Tests. " if dl["none"] else f"{h1} im Vergleich: {pkt(v)} von 100 Punkten, {rank_text(g, p) if p["_prov"] else rank_text(g, p) + f" von {len(g['_firm'])}"} ({t}). "
             + ("Derzeit nicht lieferbar. " if is_gone(p) else f"Preis ca. {eur(mp)}. ") + ("Daten, Rechenweg und verlinkte Tests." if dl["linked"] else "Daten und Rechenweg der Wertung."))[:158]
     vv = vis(g, p)
     page(p["_url"], f"{h1}: Wertung, Daten & Preis | {CFG['site_name']}", desc, body,
@@ -657,7 +688,8 @@ def build_duel(g, a, b):
     win = a if a["_x"] >= b["_x"] else b
     lose = b if win is a else a
     diff = win["_x"] - lose["_x"]
-    tie = diff < 1; both_top = tie and a in g["_tie"] and b in g["_tie"]
+    none = a["_dl"]["none"] or b["_dl"]["none"]
+    tie = diff < 1 and not none; both_top = tie and a in g["_tie"] and b in g["_tie"]
     rows = "".join(
         f'<tr><th scope="row">{e(c)}</th><td class="n{" best" if a["_ca"][ci] > b["_ca"][ci] else ""}">{num(a["_ca"][ci])}</td>'
         f'<td class="n{" best" if b["_ca"][ci] > a["_ca"][ci] else ""}">{num(b["_ca"][ci])}</td></tr>' for ci, c in enumerate(g["_cats"]))
@@ -667,20 +699,21 @@ def build_duel(g, a, b):
     better_b = [c for ci, c in enumerate(g["_cats"]) if b["_ca"][ci] - a["_ca"][ci] >= 0.5]
     def why(x, lst): return f"<li><b>{e(x['_full'])}</b> ist klar besser bei: {e(', '.join(lst))}.</li>" if lst else ""
     pv = [x for x in (a, b) if x["_prov"]]
-    pvs = f" Vorläufig: Die Wertung von {' und '.join(x['_full'] for x in pv)} beruht zu großen Teilen auf Schätzungen." if pv else ""
-    verdict = (f"{TIE if both_top else 'Gleichauf'}: {num(a['_x'], 2)} zu {num(b['_x'], 2)} Punkte, weniger als 1 Punkt Unterschied." if tie
-               else f"{win['_full']} {'liegt vorläufig vorn' if pv else 'gewinnt'} mit {num(win['_x'])} zu {num(lose['_x'])} Punkten.") + pvs
+    pvs = f" Vorläufig: Die Wertung von {' und '.join(x['_full'] for x in pv)} ist zu großen Teilen geschätzt oder ohne verlinkten Test." if pv else ""
+    verdict = datenlage.NONE_T + " Hier stehen Preis und Daten nebeneinander." if none else (f"{TIE if both_top else 'Gleichauf'}: {pkt(a['_x'])} zu {pkt(b['_x'])} Punkte, weniger als 1 Punkt Unterschied." if tie
+               else f"{win['_full']} {'liegt vorläufig vorn' if pv else 'gewinnt'} mit {pkt(win['_x'])} zu {pkt(lose['_x'])} Punkten.") + pvs
+    if none: rows, better_a, better_b = "", [], []
     h1 = f"{a['_full']} vs. {b['_full']}"
     def vc(x):
-        w = x is win and not tie
+        w = x is win and not tie and not none
         return (f'<div class="vc{" win" if w else ""}">{f"<span class=wl>{'Vorläufig vorn' if pv else 'Gewinner'}</span>" if w else ""}<a href="{x["_url"]}">{pic(g, x, lazy=False)}</a><a href="{x["_url"]}"><b>{e(x["_full"])}</b></a>'
                 f'{sc(x, False)}{shares(x)}<span class="small muted">{rank_text(g, x)} · {price_line(x)}</span>{buy_buttons(x, True)}</div>')
     body = f"""<div class="wrap"><header class="phead" style="grid-template-columns:1fr"><div><p class="kicker">Vergleich · {e(t)}</p><h1>{e(h1)}</h1><p class="lead">{e(verdict)}</p></div></header>
 <section class="vs" style="margin-top:20px">{vc(a)}<div class="mid"><span>vs.</span></div>{vc(b)}</section>
 {f'<div class="tiebox"><b>≈ {TIE if both_top else "Gleichauf"}</b><span>{names([a, b])} trennt weniger als 1 Punkt.</span><span>{price_tip([a, b], True)}</span></div>' if tie else ''}
 {('<section class="sec"><div class="verdict"><b>Kurz gesagt</b><ul class="notes">' + why(a, better_a) + why(b, better_b) + '</ul></div></section>') if (better_a or better_b) else ''}
-<section class="sec"><div class="sec-h"><h2>Teilnoten</h2></div><div class="tbox"><table class="cmp"><thead><tr><th></th><th class="n">{e(a['_full'])}</th><th class="n">{e(b['_full'])}</th></tr></thead><tbody>
-<tr><th scope="row">Gesamt</th><td class="n"><b>{num(a['_x'])}</b>{est(a)}</td><td class="n"><b>{num(b['_x'])}</b>{est(b)}</td></tr>{rows}
+<section class="sec"><div class="sec-h"><h2>{"Preis" if none else "Teilnoten"}</h2></div><div class="tbox"><table class="cmp"><thead><tr><th></th><th class="n">{e(a['_full'])}</th><th class="n">{e(b['_full'])}</th></tr></thead><tbody>
+{"" if none else f"""<tr><th scope="row">Gesamt</th><td class="n"><b>{pkt(a['_x'])}</b>{est(a)}</td><td class="n"><b>{pkt(b['_x'])}</b>{est(b)}</td></tr>"""}{rows}
 <tr><th scope="row">Preis</th><td class="n">{(eur(a['mp']) + price_marks(a) + price_old(a)) if a.get('mp') else '–'}</td><td class="n">{(eur(b['mp']) + price_marks(b) + price_old(b)) if b.get('mp') else '–'}</td></tr></tbody></table></div></section>
 {('<section class="sec"><div class="sec-h"><h2>Daten nebeneinander</h2></div><div class="tbox"><table class="cmp"><tbody>' + srows + '</tbody></table></div></section>') if srows else ''}
 <p style="margin-top:28px"><a class="btn ghost" href="{g['_url']}">Alle {e(t)} in der Rangliste</a></p>{DISCLOSURE}</div>"""
@@ -762,19 +795,18 @@ def build_home():
         g = GBYID.get(gid)
         if g and g["_firm"]: picks.append(product_card(g, g["_firm"][0], cat=True, rank=False, top=True, home=True))
     hg = GBYID["handys"]; hp = hg["_top"][0]
-    ng, nl = note_of(hp["_x"])
     nh = news_calendar()
     body = f"""<section class="hero-home"><div class="wrap hh"><div><p class="kicker">Unabhängige Ranglisten {YEAR}</p>
 <h1>Finde das Gerät, das <em>wirklich</em> zu dir passt.</h1>
 <p class="lead">{total} Handys, Kopfhörer, Laptops, Fernseher und mehr, bewertet nach einer festen Formel. Die Wertung besteht aus Messwerten, Testurteilen und markierten Schätzungen. {"Provisionen spielen keine Rolle." if TAG else "Es gibt keine Werbung und keine Provisionen."}</p>
 <div class="actions"><a class="btn" href="/app/#test">Persönliche Empfehlung holen</a><a class="btn ghost" href="#kategorien">Ranglisten ansehen</a></div>
 <ul class="trust"><li>Offener Rechenweg</li><li>Preise mit Quelle und Datum</li><li>Ohne Werbebanner</li></ul></div>
-<a class="spot" href="{hp['_url']}"><span class="lbl">{top_label(hg)}: Handys</span>{spinner(hg, hp, loop=True)}<span class="spin-hint">{DRAG} Ziehen zum Drehen</span><b>{e(hp['_full'])}</b><span class="meta">{sc(hp)} Note {ng} · {price_home(hp)}</span>{f'<span class="tietx">{tie_text(hg)}</span>' if hg["_tie"] else ""}</a></div></section>
+<a class="spot" href="{hp['_url']}"><span class="lbl">{top_label(hg)}: Handys</span>{spinner(hg, hp, loop=True)}<span class="spin-hint">{DRAG} Ziehen zum Drehen</span><b>{e(hp['_full'])}</b><span class="meta">{sc(hp)} {price_home(hp)}</span>{f'<span class="tietx">{tie_text(hg)}</span>' if hg["_tie"] else ""}</a></div></section>
 <section class="sec wrap" id="kategorien"><div class="sec-h"><div><h2>Alle Kategorien</h2><p>Wähle aus, was du suchst. Jede Kategorie hat eigene Ranglisten.</p></div></div><div class="tiles">{tiles}</div></section>
 <section class="sec wrap"><div class="sec-h"><div><h2>An der Spitze</h2><p>Platz 1 in den beliebtesten Ranglisten. Liegt Platz 2 weniger als 1 Punkt dahinter, gilt das als Gleichstand. Geräte mit vorläufiger Wertung stehen hier nicht.</p></div><a class="more" href="/vergleich/">Alle Vergleiche</a></div><div class="grid">{''.join(picks)}</div></section>
 <section class="sec wrap"><div class="sec-h"><div><h2>So funktioniert der Kompass</h2></div></div><div class="steps">
 <div class="step"><i>1</i><h3>Feste Formel</h3><p>Jede Rangliste hat feste Kategorien und Gewichte. Gibt es eine Formel, wird jeder Messwert gleich in Punkte umgerechnet. Eigene Labortests machen wir nicht.</p></div>
-<div class="step"><i>2</i><h3>Offene Datenlage</h3><p>Neben jeder Punktzahl steht, wie viel aus Messwerten, Testurteilen und Schätzungen kommt. Ist zu viel geschätzt, heißt die Wertung „vorläufig“ und bekommt keinen festen Platz.</p></div>
+<div class="step"><i>2</i><h3>Offene Datenlage</h3><p>Neben jeder Punktzahl steht, wie viel aus Messwerten, Testurteilen und Schätzungen kommt. Ist zu viel geschätzt oder ohne verlinkten Test, heißt die Wertung „vorläufig“ und bekommt keinen festen Platz.</p></div>
 <div class="step"><i>3</i><h3>Deine Wahl</h3><p>Im Berater stellst du ein, was dir wichtig ist, und bekommst deine eigene Rangliste.</p></div></div></section>
 {('<section class="sec wrap" id="news"><div class="sec-h"><div><h2>News-Kalender</h2><p>Was gerade vorgestellt wurde und was bald kommt. Tippe auf einen Tag für die Details.</p></div><a class="more" href="/app/#news">Alle News</a></div>' + nh + '</section>') if nh else ''}
 <section class="sec wrap"><div class="band"><div><h2>Unsicher, was du brauchst?</h2><p>Beantworte ein paar kurze Fragen und bekomm drei passende Geräte mit Begründung. Dauert etwa zwei Minuten.</p></div><div class="band-r">{COMPASS}<a class="btn" href="/app/#test">Berater starten</a></div></div></section>
@@ -794,8 +826,8 @@ def build_tiktok():
         g = GBYID[it["group"]]
         p = next(x for x in g["products"] if x["n"] == it["product"])
         vids = "".join(f'<span class="vtag"{"" if v in seen or seen.add(v) else f' id="{e(v)}"'}>Video {e(v[1:])}</span>' for v in it.get("videos", []))  # Sprungziel nur beim ersten Gerät eines Videos
-        use = next((u for u in g.get("uses", []) if len(u) >= 2 and u[1] in (p["n"], p["_full"])), None) if not is_gone(p) else None
-        use_h = f'<p class="tip"><b>Tipp im Kompass: {e(use[0])}.</b> {e(use[2]) if len(use) > 2 else ""}</p>' if use else ""
+        use = next((o for o in g["_emp"] if o["p"] is p), None)
+        use_h = f'<p class="tip"><b>Tipp im Kompass: {e(" · ".join(use["fuer"]))}.</b> {e(" ".join(use["text"]))}</p>' if use else ""
         # Schwächer platziert als die Besten: ehrlich sagen, warum es trotzdem gezeigt wird, und die beste Alternative nennen
         honest = ""
         if is_gone(p):
@@ -804,7 +836,7 @@ def build_tiktok():
         elif it.get("trotzdem") and p not in g["_tie"] and p["_rank"] != 1:
             alt = [x for x in (g["_tie"] or g["_firm"] or g["_order"]) if not is_gone(x)][0]
             cheap = min((x for x in g["products"] if not is_gone(x)), key=lambda x: x["mp"]) is p
-            honest = (f'<div class="tiebox"><b>Ehrlich gesagt: {("nur " + rank_text(g, p, True)) if p["_rank"] else f"{num(p["_x"])} Punkte, vorläufige Wertung"}</b><span>{e(it["trotzdem"])}{" Es ist außerdem das günstigste Gerät der Liste." if cheap else ""}</span></div>'
+            honest = (f'<div class="tiebox"><b>Ehrlich gesagt: {("nur " + rank_text(g, p, True)) if p["_rank"] else f"{pkt(p["_x"])} Punkte, vorläufige Wertung"}</b><span>{e(it["trotzdem"])}{" Es ist außerdem das günstigste Gerät der Liste." if cheap else ""}</span></div>'
                       + alt_card(g, alt, "Bestplatzierte Alternative" if alt["_rank"] == 1 else "Beste lieferbare Alternative"))
         items.append(f"""<article class="tk" id="{e(it['id'])}"><a href="{p['_url']}">{pic(g, p)}</a><div>{vids}<p class="kicker" style="margin:0 0 6px">{e(it['title'])}</p>
 <h2><a href="{p['_url']}">{e(p['_full'])}</a></h2><div class="tkm">{sc(p)}{shares(p)}<span>{rank_text(g, p, True)} · {e(gtitle(g))}</span><span>{price_line(p)}</span></div>
@@ -820,16 +852,16 @@ def build_search():
     for g in GROUPS:
         for p in g["_order"]:
             v = vis(g, p)
-            out.append({"n": p["_full"], "g": gtitle(g), "u": p["_url"], "s": round(p["_x"], 1), "r": p["_rank"], "c": g["id"], **({"x": 1} if is_gone(p) else {}), **({"v": 1} if p["_prov"] else {"e": 1} if p["_est"] else {}),
+            out.append({"n": p["_full"], "g": gtitle(g), "u": p["_url"], "s": None if p["_dl"]["none"] else pkt(p["_x"]), "r": p["_rank"], "c": g["id"], **({"x": 1} if is_gone(p) else {}), **({"v": 1} if p["_prov"] else {"e": 1} if p["_est"] else {}),
                         "b": p.get("s", ""), **({"i": "/assets/" + v["img"]} if v else {})})
-    out.sort(key=lambda x: -x["s"])
+    out.sort(key=lambda x: -(x["s"] or 0))
     os.makedirs(os.path.join(DIST, "assets"), exist_ok=True)
     json.dump(out, open(os.path.join(DIST, "assets/search.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 
 # ---------- Rechtliches und Methode ----------
 # Texte aus DATA.learn, die Bedienelemente beschreiben, die es nur im Berater gibt
 METHODE_TXT = {
-    "Testurteil und ≈": "Gibt es keinen Messwert, zählt ein Testurteil. Ist beim Gerät kein Test verlinkt, steht dort „Einstufung ohne verlinkten Test“. Ein „≈“ heißt: geschätzt.",
+    "Testurteil und ≈": "Gibt es keinen Messwert, zählt eine Einstufung nach Tests. Ist beim Gerät kein Test verlinkt, steht dort „Einstufung ohne verlinkten Test“. Ein „≈“ heißt: geschätzt.",
     "P/L-Punkte": "Wertung − 12 × log2(Preis ÷ mittlerer Preis der Liste), höchstens 30 Punkte Unterschied. Einfach gesagt: Doppelt so teuer kostet 12 Punkte, halb so teuer bringt 12. So sortieren auch die Ranglisten nach „Preis-Leistung“. Im Berater kannst du auf 6 oder 18 Punkte umstellen.",
 }
 
@@ -887,7 +919,7 @@ def build_legal():
                     + "".join(f'<li><b>{e(i["t"])}</b>: {e(METHODE_TXT.get(i["t"], i.get("x","")))}</li>' for i in l.get("it", [])) + "</ul></section>"
                     for l in DATA.get("learn", [])[:4])
     page("/methode/", f"So wird bewertet | {CFG['site_name']}", "Wie der Technik Kompass aus Messwerten, Testurteilen und markierten Schätzungen Punkte macht: feste Formel, offener Rechenweg.",
-         f'<div class="wrap"><header class="phead" style="grid-template-columns:1fr"><div><p class="kicker">Methode</p><h1>So wird bewertet</h1><p class="lead">Jede Rangliste hat feste Kategorien mit festen Gewichten. Messwerte werden immer nach derselben Formel in Punkte umgerechnet. Fehlt ein Messwert, zählt ein Testurteil; Schätzungen sind mit ≈ markiert. {HONEST} {PROV_RULE} Liegen Geräte weniger als 1 Punkt hinter Platz 1, gelten sie als gleichauf und keines steht allein auf Platz 1. „Testsieger“ schreiben wir nur, wenn beim Gerät ein Test verlinkt ist, sonst heißt es „Platz 1“.</p></div></header></div>{example_calc()}{learn}',
+         f'<div class="wrap"><header class="phead" style="grid-template-columns:1fr"><div><p class="kicker">Methode</p><h1>So wird bewertet</h1><p class="lead">Jede Rangliste hat feste Kategorien mit festen Gewichten. Messwerte werden immer nach derselben Formel in Punkte umgerechnet. Fehlt ein Messwert, zählt ein Testurteil; Schätzungen sind mit ≈ markiert. {HONEST} {PROV_RULE} Liegen Geräte weniger als 1 Punkt hinter Platz 1, gelten sie als gleichauf und keines steht allein auf Platz 1. Unser erster Platz heißt „Platz 1 im Kompass“. „Testsieger“ schreiben wir nur, wenn ein verlinkter fremder Test das Gerät so nennt. In der Sortierung nach Preis-Leistung stehen oben nur Geräte ab dem mittleren Punktwert ihrer Liste.</p></div></header></div>{example_calc()}{learn}',
          crumbs=[("Start", "/"), ("Methode", "/methode/")])
     page("/404.html", f"Seite nicht gefunden | {CFG['site_name']}", "Diese Seite gibt es nicht.",
          '<div class="wrap"><header class="phead" style="grid-template-columns:1fr"><div><p class="kicker">Fehler 404</p><h1>Seite nicht gefunden</h1><p class="lead">Vielleicht wurde das Gerät umbenannt. Nutze oben die Suche oder geh hier weiter:</p><div class="actions" style="margin-top:20px"><a class="btn" href="/">Zur Startseite</a><a class="btn ghost" href="/vergleich/">Vergleiche</a></div></div></header></div>', noindex=True)
@@ -924,6 +956,8 @@ def main():
     if "DEINE-DOMAIN" not in DOMAIN:
         open(os.path.join(DIST, "CNAME"), "w").write(DOMAIN.split("://", 1)[1] + "\n")
     veraltet.report(DATA, SCORES, TODAY, short=True)
+    import pruefen
+    if pruefen.run(sys.modules[__name__], DIST): raise SystemExit("Abbruch: Fehler aus tools/pruefen.py zuerst beheben, die Seite wird so nicht veröffentlicht.")
     print(f"{len(SITEMAP)} Seiten gebaut, Partner-Tag {'aktiv' if TAG else 'noch leer'}")
 
 if __name__ == "__main__":

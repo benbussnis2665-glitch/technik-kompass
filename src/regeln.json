@@ -1,0 +1,7 @@
+{
+"_": "Eigene Regeln der Website, die nicht in den Gerätedaten stehen. testsieger: nur, wenn der verlinkte fremde Test genau dieses Gerät so nennt, Schlüssel „Liste|Gerätename“, Wert [[Quelle, Link]].",
+"testsieger": {
+  "handys|Honor Magic8 Pro": [["heise Bestenlisten", "https://www.heise.de/bestenlisten/testbericht/honor-magic-8-pro-im-test-dieses-smartphone-ist-der-neue-testsieger/5khqb0z"]],
+  "ereader|Amazon Kindle Paperwhite (2024)": [["Stiftung Warentest (Geräte ohne Stift)", "https://www.test.de/ebook-reader-im-test-4806170-0/"]]
+}
+}

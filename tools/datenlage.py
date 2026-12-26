@@ -3,9 +3,9 @@
 Ändert keine Punkte. Eingaben sind src/data.json, src/calc.json und src/scores.json, benutzt wird das Ergebnis
 von build.py (Seiten) und app_shell.py (Berater), damit beide immer dasselbe zeigen.
 
-Vorläufig ist eine Wertung, wenn mehr als MAX_EST Prozent geschätzt sind oder eine Kategorie mit mindestens
-CAT_MIN Prozent Gewicht komplett geschätzt ist (von Ben am 23.12.2026 so festgelegt). Ebenfalls vorläufig ist sie,
-wenn sie zu 100 Prozent auf Einstufungen ohne verlinkten Test beruht, also weder Messwert noch Test dahintersteht.
+Vorläufig ist eine Wertung, wenn „geschätzt“ und „ohne verlinkten Test“ zusammen mehr als MAX_EST Prozent ausmachen
+oder eine Kategorie mit mindestens CAT_MIN Prozent Gewicht komplett geschätzt ist (von Ben am 26.12.2026 so festgelegt).
+Ist alles geschätzt, gibt es gar keine Punktzahl (Feld none).
 """
 import re
 from urllib.parse import urlparse
@@ -67,7 +67,7 @@ def note_marks(gid, dq):
     return m
 
 def has_test(p):
-    """Ist beim Gerät mindestens ein fremder Test verlinkt? Quellen aus WEAK sind keiner. Nur dann heißen Einstufungen „Tests“ und Platz 1 „Testsieger“."""
+    """Ist beim Gerät mindestens ein fremder Test verlinkt? Quellen aus WEAK sind keiner. Nur dann heißen Einstufungen „Tests“."""
     de = p.get("de") or {}
     return bool(de.get("n") is not None or de.get("sw") or de.get("m") or any(x[2] and domain(x[2]) not in WEAK for x in p.get("ext") or []))
 
@@ -102,19 +102,21 @@ def rate(g, calc, i):
     text = "geschätzt" in (dq.get("basis") or "")
     U = 0.0 if linked else T  # Einstufung ohne verlinkten Test
     T -= U
-    bare = _round100([M, T, S, U])[3] == 100  # weder Messwert noch Datenblatt noch verlinkter Test
     return {"m": M, "t": T, "s": S, "u": U, "pct": _round100([M, T, S, U]), "linked": linked, "full": full, "provcat": provcat,
             "unk": bool(text and S < 1e-6),  # Notiz nennt Schätzungen, aber nicht welche
-            "bare": bare,
-            "prov": S > MAX_EST + 1e-6 or bool(provcat) or bare}
+            "none": M + T + U < 1e-6,  # alles geschätzt: keine Punktzahl
+            "prov": S + U > MAX_EST + 1e-6 or bool(provcat)}
 
 def why_prov(d):
     """Begründung für „Vorläufige Wertung“ in einem Satz."""
-    if d["bare"]: return "Die Wertung beruht komplett auf Einstufungen ohne verlinkten Test, Messwerte oder Testurteile fehlen noch."
+    if d["none"]: return NONE_T
     a = [f'{" und ".join(d["provcat"])} {"sind" if len(d["provcat"]) > 1 or " & " in d["provcat"][0] else "ist"} komplett geschätzt'] if d["provcat"] else []
-    if d["s"] > MAX_EST: a.append(f'{d["pct"][2]} % der Wertung sind geschätzt')
+    if d["s"] + d["u"] > MAX_EST + 1e-6:
+        what = "geschätzt" if d["u"] < 1e-6 else "Einstufungen ohne verlinkten Test" if d["s"] < 1e-6 else "geschätzt oder ohne verlinkten Test"
+        a.append(f'{d["pct"][2] + d["pct"][3]} % der Wertung sind {what}')
     return ", ".join(a) + ", Messwerte oder Testurteile dafür fehlen noch."
 
+NONE_T = "Noch keine Wertung, es fehlen Tests."
 MESS, OHNE = "Messwerte & Datenblatt", "ohne verlinkten Test"
 def shares_text(d, sep=" · "):
     if d["unk"]: return "Schätzanteil nicht genau erfasst"

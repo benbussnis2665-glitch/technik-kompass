@@ -72,13 +72,14 @@ if(!RED)$$(".stage").forEach(function(st){var im=$(":scope>img",st);if(!im)retur
 var IDX=null,idxP=null;
 function loadIdx(){if(IDX)return Promise.resolve(IDX);if(!idxP)idxP=fetch("/assets/search.json").then(function(r){return r.json()}).then(function(d){IDX=d;return IDX});return idxP}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-function tier(v){return v>=85?1:v>=70?2:v>=55?3:4}
+/* Punkte kommen fertig gerundet aus dem Suchindex. Vorläufige Wertungen sind grau, ohne Wertung steht „–“ */
+function tier(x){var v=x.s;return x.v||v==null?0:v>=85?1:v>=70?2:v>=55?3:4}
 $$(".srch").forEach(function(box){
   var inp=$("input",box),res=$(".srch-res",box),sel=-1,items=[];
   function close(){box.classList.remove("open");inp.setAttribute("aria-expanded","false");inp.removeAttribute("aria-activedescendant");sel=-1}
   function render(q){if(!q.trim()){close();return}
     items=window.TKSuche(q,IDX,true).slice(0,8);sel=-1;
-    res.innerHTML=items.length?items.map(function(x,i){if(x.cat)return '<a class="sr-i" role="option" aria-selected="false" id="sr'+i+'" href="'+x.u+'"><span class="th">'+(x.i?'<img src="'+x.i+'" alt="">':'')+'</span><span><b>'+esc(x.n)+'</b><small>Rangliste mit '+x.k+' Geräten</small></span><span class="go" aria-hidden="true">→</span></a>';return '<a class="sr-i" role="option" aria-selected="false" id="sr'+i+'" href="'+x.u+'"><span class="th">'+(x.i?'<img src="'+x.i+'" alt="" loading="lazy">':'')+'</span><span><b>'+esc(x.n)+'</b><small>'+esc(x.g)+(x.r?' · Platz '+x.r:' · vorläufig')+(x.x?' · nicht lieferbar':'')+'</small></span><span class="sc sm t'+tier(x.s)+'">'+Math.round(x.s)+(x.v||x.e?'<small title="'+(x.v?'vorläufige Wertung':'teils geschätzt')+'">≈</small>':'')+'</span></a>'}).join("")
+    res.innerHTML=items.length?items.map(function(x,i){if(x.cat)return '<a class="sr-i" role="option" aria-selected="false" id="sr'+i+'" href="'+x.u+'"><span class="th">'+(x.i?'<img src="'+x.i+'" alt="">':'')+'</span><span><b>'+esc(x.n)+'</b><small>Rangliste mit '+x.k+' Geräten</small></span><span class="go" aria-hidden="true">→</span></a>';return '<a class="sr-i" role="option" aria-selected="false" id="sr'+i+'" href="'+x.u+'"><span class="th">'+(x.i?'<img src="'+x.i+'" alt="" loading="lazy">':'')+'</span><span><b>'+esc(x.n)+'</b><small>'+esc(x.g)+(x.r?' · Platz '+x.r:x.s==null?' · noch keine Wertung':' · vorläufig')+(x.x?' · nicht lieferbar':'')+'</small></span><span class="sc sm t'+tier(x)+'">'+(x.s==null?'–':x.s)+(x.v&&x.s!=null||x.e?'<small title="'+(x.v?'vorläufige Wertung':'teils geschätzt')+'">≈</small>':'')+'</span></a>'}).join("")
       :'<div class="sr-none">Nichts gefunden. Versuch es mit einer Marke, zum Beispiel „Samsung“ oder „Sony“.</div>';
     box.classList.add("open");inp.setAttribute("aria-expanded","true");inp.removeAttribute("aria-activedescendant")}
   inp.addEventListener("focus",function(){loadIdx()});
@@ -94,17 +95,19 @@ document.addEventListener("keydown",function(e){if(e.key==="/"&&!/input|textarea
 
 /* ---------- Rangliste sortieren und filtern ---------- */
 $$("[data-rank]").forEach(function(wrap){
-  var list=$(".rl",wrap),rows=$$(".rr",list),div=$("[data-div]",list),cnt=$("[data-cnt]",wrap),by="score",max=Infinity,fc=$("[data-firm]",wrap),firm=!!fc,note=$("[data-pvn]",wrap);if(fc)fc.checked=true;
+  var list=$(".rl",wrap),rows=$$(".rr",list),div=$("[data-div]",list),divw=$("[data-divw]",list),cnt=$("[data-cnt]",wrap),by="score",max=Infinity,fc=$("[data-firm]",wrap),firm=!!fc,note=$("[data-pvn]",wrap);if(fc)fc.checked=true;
   function apply(anim){var vis=0,old=null,M=[],pvn=0;
     /* Vorher-Position nur von Zeilen im Bild lesen: Jede weitere Messung kostet bei 200 Geräten spürbar Zeit */
     if(anim===true&&!RED&&list.animate){old=new Map();var H0=window.innerHeight,L=list.children;
       for(var q=0;q<L.length;q++){var o=L[q];if(o.hidden||o.classList.contains("fold"))continue;var y0=o.getBoundingClientRect().top;if(y0>H0)break;if(y0>-200)old.set(o,y0)}}
     rows.forEach(function(r){if(r.classList.contains("rv")||r.classList.contains("wait")){r.classList.remove("rv","wait");r.classList.add("in")}});
     var s=rows.slice().sort(function(a,b){var pa=+a.dataset.p||1e9,pb=+b.dataset.p||1e9;
-      if(by==="price")return ("gone" in a.dataset)-("gone" in b.dataset)||pa-pb; /* nicht lieferbar immer ans Ende */if(by==="value")return (+b.dataset.v||0)-(+a.dataset.v||0);return (+a.dataset.r)-(+b.dataset.r)});
-    var F=document.createDocumentFragment(),pv=0,sm=small();
+      if(by==="price")return ("gone" in a.dataset)-("gone" in b.dataset)||pa-pb; /* nicht lieferbar immer ans Ende */if(by==="value")return ("gone" in a.dataset)-("gone" in b.dataset)||("weak" in a.dataset)-("weak" in b.dataset)||(+b.dataset.v||0)-(+a.dataset.v||0);return (+a.dataset.r)-(+b.dataset.r)});
+    var F=document.createDocumentFragment(),pv=0,wk=0,sm=small();
     s.forEach(function(r){var p=+r.dataset.p;var ok=max===Infinity||(p&&p<=max);if(ok&&"pv" in r.dataset){pvn++;if(firm)ok=false}r.hidden=!ok;if(ok)vis++;r.classList.toggle("fold",ok&&sm&&!open&&vis>FOLD);
-      if(div&&by==="score"&&"pv" in r.dataset){if(!pv)F.appendChild(div);if(ok&&!r.classList.contains("fold"))pv++}F.appendChild(r)});
+      if(div&&by==="score"&&"pv" in r.dataset){if(!pv)F.appendChild(div);if(ok&&!r.classList.contains("fold"))pv++}
+      if(divw&&by==="value"&&"weak" in r.dataset){if(!wk)F.appendChild(divw);if(ok&&!r.classList.contains("fold"))wk++}F.appendChild(r)});
+    if(divw){divw.hidden=!wk;if(!wk)F.appendChild(divw)}
     if(div){div.hidden=!pv;if(by!=="score")F.appendChild(div)}list.appendChild(F);
     if(note){note.hidden=!pvn;$("span",note).textContent=(pvn===1?"1 vorläufige Wertung ":pvn+" vorläufige Wertungen ")+(firm?"ausgeblendet.":"eingeblendet.");$("button",note).textContent=firm?"Anzeigen":"Ausblenden"}
     var em=$(".empty",wrap);if(em)em.hidden=vis>0;if(cnt)cnt.textContent=vis+" von "+rows.length;
