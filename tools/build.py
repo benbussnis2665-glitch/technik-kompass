@@ -198,7 +198,10 @@ def _mark(p):
     return f'<small class="over">{o} % über UVP</small>' if o else ""
 
 GONE = "Nicht lieferbar"
-def gone_mark(p): return f'<small class="gone">{GONE}</small>' if is_gone(p) else ""
+def amazon_only(p): return (p.get("pn") or "").startswith("Nur bei Amazon")
+def gone_label(p): return "Nur bei Amazon" if amazon_only(p) else GONE
+def gone_text(p): return "gibt es bei uns ohne Preis, wir haben es nur bei Amazon gefunden" if amazon_only(p) else "ist nicht mehr regulär im Handel"
+def gone_mark(p): return f'<small class="gone">{gone_label(p)}</small>' if is_gone(p) else ""
 
 def price_line(p):
     if is_gone(p):
@@ -732,9 +735,9 @@ def build_product(g, p):
     chart = price_chart(p)
     jump = '<a href="#wertung">Wertung</a>' + ('<a href="#tests">Tests</a>' if tests else '') + ('<a href="#daten">Daten</a>' if spec else '') + '<a href="#alternativen">Alternativen</a>'
     body = f"""<div class="wrap"><section class="pd">{stage}
-<div class="pinfo"><div class="pi-h"><p class="kicker">{e(t)}</p><h1>{e(h1)}</h1><p class="sub">{e(p.get('s',''))}{(' · ' + str(p['y'])) if p.get('y') else ''}{' · ' + (GONE if is_gone(p) else 'ca. ' + eur(p['mp'])) if is_gone(p) or p.get('mp') else ''}</p></div>
+<div class="pinfo"><div class="pi-h"><p class="kicker">{e(t)}</p><h1>{e(h1)}</h1><p class="sub">{e(p.get('s',''))}{(' · ' + str(p['y'])) if p.get('y') else ''}{' · ' + (gone_label(p) if is_gone(p) else 'ca. ' + eur(p['mp'])) if is_gone(p) or p.get('mp') else ''}</p></div>
 <div class="pi-s">{score}</div>{fazit_html(g, p)}{twin_html(g, p)}
-<div class="buybox"><div class="pr">{f'<b>{GONE}</b>' if is_gone(p) else f'<b class="num">{eur(mp)}</b>'}{f'<span class="uv">zuletzt ca. {eur(mp)}</span>' if is_gone(p) and mp else f'<s class="num">UVP {eur(uv)}</s>' if uv and mp and mp < uv else f'<span class="uv">UVP {eur(uv)}</span>' if mp and datenlage.over_uvp(p) else ''}{"" if is_gone(p) else save + price_marks(p) + price_old(p) + price_src(g, p)}</div>
+<div class="buybox"><div class="pr">{f'<b>{gone_label(p)}</b>' if is_gone(p) else f'<b class="num">{eur(mp)}</b>'}{f'<span class="uv">zuletzt ca. {eur(mp)}</span>' if is_gone(p) and mp else f'<s class="num">UVP {eur(uv)}</s>' if uv and mp and mp < uv else f'<span class="uv">UVP {eur(uv)}</span>' if mp and datenlage.over_uvp(p) else ''}{"" if is_gone(p) else save + price_marks(p) + price_old(p) + price_src(g, p)}</div>
 {f'<p class="src">Varianten: {e(var)}</p>' if var else ''}{big}{buy_buttons(p)}<p class="src">{e(pn)}</p></div>{test_wins(g, p)}{lead_box}</div></section></div>
 <nav class="jump" aria-label="Abschnitte"><div class="wrap jump-in">{jump}</div></nav>
 <section class="sec wrap" id="wertung"><div class="sec-h"><div><h2>Rechenweg der Wertung</h2><p>Tippe eine Kategorie an: Unterpunkte, Messwerte, Quellen und Gewichte. {NOLAB}</p></div></div>{calc}
@@ -745,10 +748,10 @@ def build_product(g, p):
 <section class="sec wrap" id="alternativen"><div class="sec-h"><div><h2>Direkt daneben in der Rangliste</h2><p>Ähnlich gute Geräte zum Vergleichen.</p></div><a class="more" href="{g['_url']}">Ganze Rangliste</a></div>
 <div class="grid">{''.join(product_card(g, x) for x in neigh)}</div>{('<h3 style="margin:28px 0 12px">Direkte Vergleiche</h3><div class="chips">' + vs + '</div>') if vs else ''}</section>
 <div class="wrap">{DISCLOSURE}</div>"""
-    after = (f'<div class="sticky-buy"><div><b>{e(h1)}</b><span>{"Noch keine Wertung" if dl["none"] else f"{pkt(v)} Punkte"}{"" if dl["none"] else " (vorläufig)" if p["_prov"] else " (≈)" if p["_est"] else ""} · {"nicht lieferbar" if is_gone(p) else eur(mp)}</span></div>'
+    after = (f'<div class="sticky-buy"><div><b>{e(h1)}</b><span>{"Noch keine Wertung" if dl["none"] else f"{pkt(v)} Punkte"}{"" if dl["none"] else " (vorläufig)" if p["_prov"] else " (≈)" if p["_est"] else ""} · {("nur bei Amazon" if amazon_only(p) else "nicht lieferbar") if is_gone(p) else eur(mp)}</span></div>'
              f'<a class="btn sm{" amz" if amazon_url(p) else ""}" href="{e(amazon_url(p) or idealo_url(p))}" rel="{"sponsored " if amazon_url(p) else ""}nofollow noopener" target="_blank">{"Bei Amazon*" if amazon_url(p) else "Preise"}</a></div>')
     desc = (f"{h1} ({t}): noch keine Wertung, es fehlen Tests. " if dl["none"] else f"{h1} im Vergleich: {pkt(v)} von 100 Punkten, {rank_text(g, p) if p["_prov"] else rank_text(g, p) + f" von {len(g['_firm'])}"} ({t}). "
-            + ("Derzeit nicht lieferbar. " if is_gone(p) else f"Preis ca. {eur(mp)}. ") + ("Daten, Rechenweg und verlinkte Tests." if dl["linked"] else "Daten und Rechenweg der Wertung."))[:158]
+            + (("Nur bei Amazon gefunden. " if amazon_only(p) else "Derzeit nicht lieferbar. ") if is_gone(p) else f"Preis ca. {eur(mp)}. ") + ("Daten, Rechenweg und verlinkte Tests." if dl["linked"] else "Daten und Rechenweg der Wertung."))[:158]
     vv = vis(g, p)
     page(p["_url"], f"{h1}{f' ({t})' if twins(g, p) else ''}: Wertung, Daten & Preis | {CFG['site_name']}", desc, body,
          crumbs=[("Start", "/"), (s["n"], f"/{s['id']}/"), (t, g["_url"]), (h1, p["_url"])], sect=s["id"], after=after,
@@ -798,7 +801,7 @@ def build_duel(g, a, b, rest=False):
         nimm, extra = fazit.vs(g, a, b, eur, euro)
         li = "".join(f"<li><b>Nimm {e(x['_full'])}</b>, wenn {e(w)}.</li>" for x, w in nimm if w)
         for x in (a, b):
-            if is_gone(x): li += f"<li>{e(x['_full'])} ist nicht mehr regulär im Handel.</li>"
+            if is_gone(x): li += f"<li>{e(x['_full'])} {gone_text(x)}.</li>"
         kurz = (li or "<li>In den belegten Punkten liegen beide gleichauf.</li>") + (f"<li>{e(extra)}</li>" if extra else "")
     pv = [x for x in (a, b) if x["_prov"]]
     pvs = f" Vorläufig: Die Punkte von {' und '.join(x['_full'] for x in pv)} sind zu großen Teilen geschätzt oder ohne verlinkten Test." if pv else ""
@@ -977,7 +980,7 @@ def build_tiktok():
         honest = ""
         if is_gone(p):
             alt = next((x for x in g["_firm"] or g["_order"] if not is_gone(x)), None)
-            honest = f'<div class="tiebox"><b>{GONE}</b><span>{e(p["_full"])} ist nicht mehr regulär im Handel.</span></div>' + (alt_card(g, alt, "Bestes lieferbares Gerät") if alt else "")
+            honest = f'<div class="tiebox"><b>{gone_label(p)}</b><span>{e(p["_full"])} {gone_text(p)}.</span></div>' + (alt_card(g, alt, "Bestes lieferbares Gerät") if alt else "")
         elif it.get("trotzdem") and p not in g["_tie"] and p["_rank"] != 1:
             alt = [x for x in (g["_tie"] or g["_firm"] or g["_order"]) if not is_gone(x)][0]
             cheap = min((x for x in g["products"] if not is_gone(x)), key=lambda x: x["mp"]) is p

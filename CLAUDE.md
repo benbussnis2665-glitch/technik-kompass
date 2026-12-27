@@ -63,6 +63,7 @@
 - Weicht eine Wertung mehr als 15 Punkte vom Schnitt der verlinkten Tests ab, zeigt die Geräteseite einen Hinweis. Schwache Testquellen stehen mit Grund in `WEAK` (`tools/datenlage.py`), sie zählen dabei nicht mit.
 - Import-Geräte zeigen überall China-Preis × 1,25 als „Import, geschätzt“. „Über UVP“, der Speicher-Hinweis und das Alter für den Preis-Tipp entstehen ebenfalls beim Build.
 - Nicht lieferbar (`mp` leer oder `pn` beginnt mit „Nicht mehr regulär im Handel“): Platz bleibt, aber keine Werbung als Platz 1, kein Preis-Leistungs-Sieger und keine Berater-Empfehlung. Seite und /tiktok/ zeigen daneben das beste lieferbare Gerät. Der Text in `pn` muss genau so beginnen.
+- Gerät gibt es neu nur bei Amazon: `mp` leer und `pn` beginnt mit „Nur bei Amazon“. Dann steht „Nur bei Amazon“ statt „Nicht lieferbar“. Nie den Preis eines ähnlichen Produkts eintragen.
 - Preis-Leistung (Sortierung, Siegel, Empfehlung) gilt nur für Geräte ab dem mittleren Punktwert der festen Wertungen, der Rest steht darunter als „Schwächere Wertung“.
 - „Preis-Leistung“ rechnet `pl_scores()` in `tools/build.py` wie `plScores()` im Berater. Nur gemeinsam ändern.
 - Berater: Der Update-Wunsch (`fx.upd`) ist eine feste Grenze. Chromebooks haben `fx.os` = `chrome`, nie `win`.

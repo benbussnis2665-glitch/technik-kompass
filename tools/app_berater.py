@@ -20,7 +20,7 @@ const firmN=g=>g.products.filter((_,k)=>!prov(g,k)).length;
 const oldP=p=>{const d=priceDate(p);return !d||(Date.now()-new Date(d))/DAYMS>31};
 /* Nicht lieferbar: behält den Platz, wird aber nicht empfohlen */
 const goneP=p=>p.mp==null||/^Nicht mehr regulär im Handel/.test(p.pn||"");
-const priceX=(p)=>goneP(p)?`<span class="ovx">Nicht lieferbar</span>`:`${p.fx&&p.fx.eu===0?'<span class="impx">Import, geschätzt</span>':p.uvp&&p.mp>p.uvp*1.01?`<span class="ovx">${Math.round((p.mp/p.uvp-1)*100)} % über UVP</span>`:""}${p.mp!=null&&oldP(p)&&priceDate(p)?`<span class="oldx">Preis vom ${dmy(priceDate(p))}, veraltet</span>`:""}${p.vk&&!goneP(p)?`<span class="vkx">zzgl. ${eur(p.vk)} Versand</span>`:""}`;
+const priceX=(p)=>goneP(p)?`<span class="ovx">${/^Nur bei Amazon/.test(p.pn||"")?"Nur bei Amazon":"Nicht lieferbar"}</span>`:`${p.fx&&p.fx.eu===0?'<span class="impx">Import, geschätzt</span>':p.uvp&&p.mp>p.uvp*1.01?`<span class="ovx">${Math.round((p.mp/p.uvp-1)*100)} % über UVP</span>`:""}${p.mp!=null&&oldP(p)&&priceDate(p)?`<span class="oldx">Preis vom ${dmy(priceDate(p))}, veraltet</span>`:""}${p.vk&&!goneP(p)?`<span class="vkx">zzgl. ${eur(p.vk)} Versand</span>`:""}`;
 /* Preis einer Ausführung passend zum Hauptpreis: die günstigste kostet genau den Hauptpreis, keine liegt darunter (solche Einträge sind älter) */
 const cfgMain=(p,c)=>{const m=priceOf(p);if(m==null)return c.p;const lo=Math.min(...p.cfg.map(x=>x.p));return c.p===lo?m:Math.max(c.p,m)};
 const bigHint=p=>{let b=null;(p.cfg||[]).forEach(x=>(p.cfg||[]).forEach(y=>{const s=x.st||x.ssd,t=y.st||y.ssd;if(s&&t&&t>s&&(y.ram||0)>=(x.ram||0)&&y.p<x.p&&(!b||x.p-y.p>b[1].p-b[0].p))b=[y,x]}));return b?`${b[0].l} kostet mit ca. ${eur(b[0].p)} weniger als ${b[1].l} mit ca. ${eur(b[1].p)}. Prüfe beide Preise vor dem Kauf.`:""};
@@ -41,7 +41,7 @@ LISTS = [
      'Magazine ${gr1(d.n)}</span>`:""})()}${isImp(g,i)?" · Import, geschätzt":""}</span>${dlHTML(g,i)}</span></button>`}).join("");\n  $("#top3")'),
     ("  let shown=0;\n  order.forEach((i,r)=>{", "  let shown=0,fr=0;\n  order.forEach((i,r)=>{"),
     ('row.querySelector(".rk").textContent=ok[i]?(r+1):"–";', '{const k=row.querySelector(".rk"),v=prov(g,i);if(ok[i]&&!v)fr++;k.textContent=ok[i]?(v?"vorl.":fr):"–";k.classList.toggle("pvr",ok[i]&&v);if(v)k.title="Vorläufige Wertung, kein fester Platz"}'),
-    ('${isImp(g,i)?"China "+eur(rawPrice(p)):p.mp!=null', '${goneP(p)?`<span class="c4">nicht lieferbar</span>`:isImp(g,i)?"Import, geschätzt":p.mp!=null&&p.uvp!=null&&p.mp>p.uvp*1.01?`<span class="c4">${Math.round((p.mp/p.uvp-1)*100)} % über UVP</span>`:p.mp!=null'),
+    ('${isImp(g,i)?"China "+eur(rawPrice(p)):p.mp!=null', '${goneP(p)?`<span class="c4">${/^Nur bei Amazon/.test(p.pn||"")?"nur bei Amazon":"nicht lieferbar"}</span>`:isImp(g,i)?"Import, geschätzt":p.mp!=null&&p.uvp!=null&&p.mp>p.uvp*1.01?`<span class="c4">${Math.round((p.mp/p.uvp-1)*100)} % über UVP</span>`:p.mp!=null'),
     ('''<em class="pold">${esc(priceAgeTxt(p))}</em>`:""}`:`<span class="muted">Preis offen''', '''<em class="pold">${esc(priceAgeTxt(p))}${oldP(p)?", veraltet":""}</em>`:""}`:`<span class="muted">Preis offen'''),
     ("""'<br><span class="tie-t">≈ gleichauf</span>':"");""", """'<br><span class="tie-t">≈ gleichauf</span>':"")+(prov(g,i)?'<br><span class="pvx">vorläufig</span>':"")+dlHTML(g,i);"""),
     ("minmax(52px,.7fr)) 86px 72px`", "minmax(52px,.7fr)) 92px 88px`"),

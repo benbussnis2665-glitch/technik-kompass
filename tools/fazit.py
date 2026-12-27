@@ -122,7 +122,7 @@ def build(g, p, eur, euro):
     rp = 1 + sum(q["_x"] > p["_x"] for q in pf)
     if veraltet.is_gone(p):
         b = max((q for q in firm if q is not p and p.get("mp") and q.get("mp") and q["mp"] <= p["mp"] * 1.1), key=lambda q: q["_x"], default=None) or (max((q for q in firm if q is not p), key=lambda q: q["_x"], default=None))
-        s2 = "Es ist nicht mehr regulär im Handel" + (f", eine gute lieferbare Wahl ist {b['_full']}." if b else ".")
+        s2 = ("Wir haben es nur bei Amazon gefunden" if (p.get("pn") or "").startswith("Nur bei Amazon") else "Es ist nicht mehr regulär im Handel") + (f", eine gute lieferbare Wahl ist {b['_full']}." if b else ".")
     elif alt and alt["_x"] >= p["_x"] - 1 and not p["_prov"]:
         s2 = f"{alt['_full']} hat {'mehr' if (d := _d(alt, p)) > 0 else 'gleich viele' if d == 0 else 'fast gleich viele'} Punkte und kostet ca. {eur(euro(mp) - euro(alt['mp']))} weniger."
     elif pf and not p["_prov"] and rp <= max(1, round(len(pf) * .15)):
