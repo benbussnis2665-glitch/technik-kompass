@@ -1,0 +1,518 @@
+{
+ "handys": {
+  "Kamera/Low-Light": "Fotos bei Nacht",
+  "Kamera/Hauptkamera 1x": "gute Alltagsfotos",
+  "Kamera/3–4x Zoom": "Porträts mit leichtem Zoom",
+  "Kamera/10x+ Zoom": "Fotos aus großer Entfernung",
+  "Kamera/Video": "Videos",
+  "Kamera/Selfie": "Selfies",
+  "Akku/Laufzeit Alltag": "lange Tage ohne Steckdose",
+  "Akku/Laden": "schnelles Aufladen",
+  "Chip/GPU": "aufwendige Spiele",
+  "Chip/CPU Multi-Core": "viele Apps gleichzeitig",
+  "Display/Helligkeit": "Lesen in der Sonne",
+  "Display/Schärfe": "ein sehr scharfes Bild",
+  "Design & Verarbeitung/Gewicht": "leichtes Tragen in der Hosentasche",
+  "Design & Verarbeitung/IP-Schutz": "Schutz vor Wasser"
+ },
+ "in-ear": {
+  "Klang/Detail/Neutralität": "klaren Klang mit vielen Details",
+  "Klang/Bass/Dynamik": "Musik mit viel Bass",
+  "ANC/Tiefe Töne (Flug/Bahn)": "Ruhe im Flugzeug",
+  "ANC/Stimmen/Höhen": "Ruhe im Büro",
+  "ANC/Transparenzmodus": "Gespräche mit Kopfhörern im Ohr",
+  "Akku/Laufzeit Buds (ANC an)": "lange Hörzeiten am Stück",
+  "Mikrofon/Wind/Straße": "Telefonate draußen",
+  "Mikrofon/Ruhige Umgebung": "Videokonferenzen",
+  "Komfort & Ausstattung/Sitz/Komfort": "stundenlanges Tragen",
+  "Komfort & Ausstattung/Wasserschutz": "Sport im Regen"
+ },
+ "over-ear": {
+  "Klang/Detail/Neutralität": "klaren Klang mit vielen Details",
+  "Klang/Bass/Dynamik": "Musik mit viel Bass",
+  "ANC/Tiefe Töne (Flug/Bahn)": "Ruhe im Flugzeug",
+  "ANC/Stimmen/Höhen": "Ruhe im Büro",
+  "Akku/Laufzeit (ANC an)": "lange Reisen ohne Laden",
+  "Mikrofon/Wind/Straße/Büro": "Telefonate unterwegs",
+  "Mikrofon/Ruhige Umgebung": "Videokonferenzen",
+  "Komfort & Verarbeitung/Gewicht/Komfort": "stundenlanges Tragen",
+  "Komfort & Verarbeitung/Alltag (Falten, Case, Codecs)": "Reisen mit wenig Gepäck"
+ },
+ "sport-hp": {
+  "Halt & Komfort/Sicherer Sitz beim Sport": "festen Halt beim Training",
+  "Halt & Komfort/Komfort über Stunden": "stundenlanges Tragen",
+  "Umgebung hören": "Joggen im Straßenverkehr",
+  "Klang & Ruhe/Klang": "guten Klang",
+  "Klang & Ruhe/Ruhe durch ANC": "Ruhe im Fitnessstudio",
+  "Akku & Robustheit/Laufzeit": "lange Touren",
+  "Akku & Robustheit/Schweiß & Wasser": "Schutz vor Schweiß",
+  "Sport-Extras/Pulsmessung": "Training nach Puls",
+  "Sport-Extras/Musik ohne Handy": "Sport ohne Handy"
+ },
+ "studio-hp": {
+  "Klang/Neutral zum Abmischen": "Abmischen",
+  "Klang/Details & Ortung": "genaues Hören",
+  "Klang/Bass": "Musik mit viel Bass",
+  "Bauart/Abschirmung beim Aufnehmen": "Aufnahmen mit Mikrofon",
+  "Bauart/Räumlichkeit": "weiten Klang",
+  "Komfort": "lange Sitzungen",
+  "Praxis/Laut genug am Interface/Handy": "Betrieb ohne Verstärker",
+  "Verarbeitung": "harten Studioalltag"
+ },
+ "iem": {
+  "Klang & Abstimmung/Abstimmung": "ausgewogenen Klang",
+  "Klang & Abstimmung/Details & Auflösung": "viele Details in der Musik",
+  "Klang & Abstimmung/Bass": "Musik mit viel Bass",
+  "Messung/Laut genug am Handy": "Betrieb direkt am Handy",
+  "Verarbeitung & Kabel": "lange Haltbarkeit",
+  "Passform & Isolation/Sitz & Komfort": "stundenlanges Tragen",
+  "Passform & Isolation/Isolation": "laute Umgebungen",
+  "Lieferumfang": "Einsteiger ohne Zubehör"
+ },
+ "laptops": {
+  "Leistung/Grafik/GPU": "Spiele mit guter Grafik",
+  "Leistung/CPU Multi-Core": "große Projekte",
+  "Leistung/Dauerleistung/Lautstärke": "leises Arbeiten unter Last",
+  "Akku/WLAN/Surfen": "lange Tage ohne Netzteil",
+  "Display/Helligkeit (SDR/HDR)": "Arbeiten im Hellen",
+  "Display/Panel/Kontrast/Hz": "Filme mit viel Kontrast",
+  "Mobilität/Gewicht": "tägliches Mitnehmen",
+  "Mobilität/Dicke/Größe": "kleine Taschen",
+  "Verarbeitung & Ausstattung/Tastatur/Touchpad": "viel Tippen",
+  "Verarbeitung & Ausstattung/Anschlüsse/Kompatibilität": "viele Geräte ohne Adapter"
+ },
+ "creator": {
+  "Leistung/Creator-Apps": "Videoschnitt",
+  "Leistung/Grafik/GPU": "Spiele mit guter Grafik",
+  "Leistung/CPU Multi-Core": "große Projekte",
+  "Leistung/Dauerleistung/Lautstärke": "leises Arbeiten unter Last",
+  "Akku/WLAN/Surfen": "lange Tage ohne Netzteil",
+  "Display/Helligkeit (SDR/HDR)": "Arbeiten im Hellen",
+  "Display/Panel/Kontrast/Auflösung": "genaue Farben",
+  "Mobilität/Gewicht": "tägliches Mitnehmen",
+  "Mobilität/Dicke/Größe": "kleine Taschen",
+  "Verarbeitung & Ausstattung/Tastatur/Touchpad": "viel Tippen",
+  "Verarbeitung & Ausstattung/Anschlüsse/Kompatibilität": "viele Geräte ohne Adapter"
+ },
+ "gaming-laptops": {
+  "Leistung/Grafik/GPU": "Spiele mit guter Grafik",
+  "Leistung/CPU Multi-Core": "große Projekte",
+  "Leistung/Dauerleistung/Lautstärke": "leises Arbeiten unter Last",
+  "Akku/WLAN/Surfen": "lange Tage ohne Netzteil",
+  "Display/Helligkeit (SDR/HDR)": "Arbeiten im Hellen",
+  "Display/Panel/Kontrast/Hz": "Filme mit viel Kontrast",
+  "Mobilität/Gewicht": "tägliches Mitnehmen",
+  "Mobilität/Dicke/Größe": "kleine Taschen",
+  "Verarbeitung & Ausstattung/Tastatur/Touchpad": "viel Tippen",
+  "Verarbeitung & Ausstattung/Anschlüsse/Kompatibilität": "viele Geräte ohne Adapter"
+ },
+ "budget-laptops": {
+  "Leistung/Grafik/GPU": "Spiele mit guter Grafik",
+  "Leistung/CPU Multi-Core": "große Projekte",
+  "Leistung/Dauerleistung/Lautstärke": "leises Arbeiten unter Last",
+  "Akku/WLAN/Surfen": "lange Tage ohne Netzteil",
+  "Display/Helligkeit (SDR/HDR)": "Arbeiten im Hellen",
+  "Display/Panel/Kontrast/Hz": "Filme mit viel Kontrast",
+  "Mobilität/Gewicht": "tägliches Mitnehmen",
+  "Mobilität/Dicke/Größe": "kleine Taschen",
+  "Verarbeitung & Ausstattung/Tastatur/Touchpad": "viel Tippen",
+  "Verarbeitung & Ausstattung/Anschlüsse/Kompatibilität": "viele Geräte ohne Adapter"
+ },
+ "minipcs": {
+  "Tempo/Prozessor": "viele Programme gleichzeitig",
+  "Tempo/Grafik": "Spiele",
+  "Speicher/Aufrüsten": "späteres Aufrüsten",
+  "Speicher/SSD": "viele Dateien",
+  "Leise & sparsam/Lautstärke": "ruhige Räume",
+  "Leise & sparsam/Stromverbrauch": "Dauerbetrieb",
+  "Leise & sparsam/Größe": "kleine Schreibtische",
+  "Anschlüsse": "mehrere Monitore"
+ },
+ "tablets": {
+  "Leistung/Spiele & schwere Apps": "aufwendige Spiele",
+  "Leistung/Tempo im Alltag": "flüssigen Alltag",
+  "Display/Bildqualität": "Filme",
+  "Display/Helligkeit": "Lesen im Hellen",
+  "Akku/Laufzeit": "lange Reisen",
+  "Stift & Arbeiten/Stift": "Zeichnen mit Stift",
+  "Stift & Arbeiten/Laptop-Ersatz": "Arbeiten wie am Laptop",
+  "Mobilität & Verarbeitung/Gewicht & Größe": "Lesen auf dem Sofa",
+  "Mobilität & Verarbeitung/Updates": "viele Jahre Nutzung"
+ },
+ "ereader": {
+  "Display/Farbe": "farbige Comics",
+  "Display/Kontrast & Helligkeit": "lange Romane",
+  "Display/Licht & Wärme": "Lesen im Bett",
+  "Lesen & Komfort/Gewicht": "Lesen mit einer Hand",
+  "Lesen & Komfort/Seitentasten": "Blättern mit Tasten",
+  "Lesen & Komfort/Schreiben & Stift": "Notizen mit Stift",
+  "Akku": "Urlaub ohne Ladegerät",
+  "Inhalte & Formate/Onleihe & EPUB": "Bücher aus der Bibliothek",
+  "Inhalte & Formate/Shop & Abo": "eine große Buchauswahl im eigenen Shop",
+  "Verarbeitung/Wasserschutz": "Lesen in der Badewanne"
+ },
+ "watches": {
+  "Akku/Laufzeit im Alltag": "viele Tage ohne Laden",
+  "Akku/Laufzeit mit GPS": "lange Wanderungen mit GPS",
+  "Sport & GPS/GPS-Genauigkeit": "genaue Strecken",
+  "Sport & GPS/Pulsmessung": "Training nach Puls",
+  "Sport & GPS/Trainingsfunktionen": "ernsthaftes Training",
+  "Gesundheit/Gesundheitssensoren": "Gesundheitswerte wie EKG",
+  "Gesundheit/Schlaf": "Schlafmessung",
+  "Smarte Funktionen/Apps & Bezahlen": "Bezahlen am Handgelenk",
+  "Smarte Funktionen/Nachrichten & Anrufe": "Anrufe am Handgelenk",
+  "Smarte Funktionen/Mobilfunk & Notruf": "Unterwegssein ohne Handy",
+  "Display & Tragen/Gewicht & Komfort": "bequemes Tragen",
+  "Display & Tragen/Robustheit": "harte Einsätze draußen"
+ },
+ "rings": {
+  "Gesundheit & Schlaf": "Schlafmessung",
+  "Sport": "Sport",
+  "Akku & Tragen/Akkulaufzeit": "viele Tage ohne Laden",
+  "Akku & Tragen/Dicke": "unauffälliges Tragen",
+  "Folgekosten & Handy/Abo": "Nutzung ohne Abo",
+  "Folgekosten & Handy/Handy": "jedes Handy"
+ },
+ "monitors-gaming": {
+  "Bild/Kontrast/Farben": "Filme mit viel Kontrast",
+  "Bild/Schärfe/Text": "Arbeiten mit Text",
+  "Helligkeit & HDR/HDR-Helligkeit": "HDR-Spiele",
+  "Helligkeit & HDR/Heller Raum": "helle Räume",
+  "Gaming-Tempo": "schnelle Shooter",
+  "Anschlüsse/USB-C/KVM": "zwei Rechner an einem Bildschirm",
+  "Anschlüsse/HDMI 2.1/DP 2.1": "Konsolen",
+  "Ausstattung/Garantie/Burn-in": "stehende Bilder ohne Einbrennen"
+ },
+ "monitors-office": {
+  "Bildqualität/Schärfe": "scharfe Texte",
+  "Bildqualität/Kontrast/Farben": "genaue Farben",
+  "Helligkeit": "helle Räume",
+  "Anschlüsse & Laden/Laden per Kabel": "Laptops mit nur einem Kabel",
+  "Anschlüsse & Laden/Hub/KVM": "viele Geräte am Schreibtisch",
+  "Ausstattung/Kamera/Lautsprecher": "Videokonferenzen",
+  "Ausstattung/Ständer/Verarbeitung": "bequemes Einstellen",
+  "Tempo": "Spiele nach Feierabend"
+ },
+ "chargers": {
+  "Leistung/Laptop-tauglich": "Laptops",
+  "Leistung/Gesamtleistung": "volle Leistung an allen Anschlüssen",
+  "Kompatibilität/Schnellladen Handys": "schnelles Laden vieler Handys",
+  "Größe & Mobilität": "Reisen",
+  "Effizienz & Temperatur": "Dauerbetrieb",
+  "Ausstattung/Anzahl Anschlüsse": "mehrere Geräte gleichzeitig"
+ },
+ "cables": {
+  "Ladeleistung": "schnelles Laden von Laptops",
+  "Daten": "große Dateien",
+  "Bild/Video": "Monitore",
+  "Haltbarkeit & Sicherheit": "lange Haltbarkeit",
+  "Alltag": "lange Wege zur Steckdose"
+ },
+ "powerbanks": {
+  "Kapazität": "mehrere Ladungen",
+  "Leistung/Ausgangsleistung": "Laptops",
+  "Leistung/Selbst schnell aufladen": "kurze Pausen an der Steckdose",
+  "Kabellos": "Laden ohne Kabel",
+  "Mobilität/Gewicht": "leichtes Gepäck",
+  "Mobilität/Flugzeug": "Flugreisen",
+  "Ausstattung/Anschlüsse": "mehrere Geräte gleichzeitig"
+ },
+ "powerstations": {
+  "Kapazität & Leistung/Kapazität": "mehrere Tage ohne Steckdose",
+  "Kapazität & Leistung/Dauerleistung": "starke Geräte wie Wasserkocher",
+  "Laden": "schnelles Aufladen",
+  "Mobilität": "leichtes Tragen",
+  "Anschlüsse & Ausstattung": "viele Geräte gleichzeitig"
+ },
+ "ssds": {
+  "Tempo/Lesen (max.)": "große Videodateien",
+  "Robustheit/Stoß & Wasser": "Einsatz draußen",
+  "Robustheit/Garantie": "lange Nutzung",
+  "Größe": "die Hosentasche",
+  "Anschluss & Extras": "Zusatzfunktionen"
+ },
+ "wireless": {
+  "Ladeleistung": "schnelles Laden",
+  "Geräte gleichzeitig": "mehrere Geräte zusammen",
+  "Halt & Ausrichtung": "sicheren Halt",
+  "Mobilität": "Reisen",
+  "Ausstattung": "Start ohne Zusatzkauf"
+ },
+ "routers": {
+  "WLAN/WLAN-Tempo": "schnelles WLAN mit vielen Geräten",
+  "Netzwerk": "viele Geräte am Netzwerkkabel",
+  "Anschluss": "Anschlüsse ohne extra Modem",
+  "Funktionen": "Smart Home"
+ },
+ "printers": {
+  "Druckqualität/Fotos": "Fotodruck",
+  "Folgekosten": "niedrige Druckkosten",
+  "Tempo & Papier/Tempo S/W": "schnellen Textdruck",
+  "Tempo & Papier/Papierfach": "seltenes Nachlegen von Papier",
+  "Funktionen/Scannen, Kopieren, Fax": "Scannen",
+  "Funktionen/Anschlüsse & Duplex": "beidseitigen Druck"
+ },
+ "webcams": {
+  "Bild/Auflösung": "scharfe Aufnahmen",
+  "Bild/Bildrate": "Streaming mit flüssigem Bild",
+  "Bild/Schwaches Licht": "dunkle Zimmer",
+  "Mikrofon & Ton": "Anrufe ohne Extra-Mikrofon",
+  "Autofokus & Verfolgung/Verfolgung": "Vorträge mit Bewegung",
+  "Autofokus & Verfolgung/Scharfstellen": "Produkte vor der Kamera",
+  "Bedienung & Ausstattung/Abdeckung & Halterung": "Privatsphäre am Schreibtisch"
+ },
+ "printers3d": {
+  "Druckqualität & Tempo/Tempo": "schnelle Drucke",
+  "Bauraum": "große Modelle",
+  "Bedienung & Einstieg/Aufbau & Kalibrierung": "Einsteiger",
+  "Bedienung & Einstieg/Bedienung & Überwachung": "Überwachen per App",
+  "Material & Farben/Gehäuse & Filamente": "Spezialmaterial wie ABS",
+  "Material & Farben/Farbwechsel": "mehrfarbige Drucke"
+ },
+ "cases": {
+  "Schutz": "Stürze",
+  "Alltag/Schlank": "schlanke Hosentaschen",
+  "Alltag/Grip": "sicheren Griff",
+  "MagSafe/Qi2": "magnetisches Zubehör",
+  "Material & Optik": "lange schöne Optik"
+ },
+ "cameras": {
+  "Bildqualität/Auflösung/Detail": "große Abzüge",
+  "Bildqualität/Dynamik & Low-Light": "Fotos bei wenig Licht",
+  "Autofokus & Tempo/Autofokus/Tracking": "Tiere in Bewegung",
+  "Autofokus & Tempo/Serienbild": "schnelle Bildserien",
+  "Video/Auflösung/Formate": "professionelle Videos",
+  "Handling/Bildstabilisator": "Aufnahmen aus der Hand",
+  "Handling/Akku": "lange Fototage",
+  "Objektive & Größe/Objektivauswahl": "viele Objektive",
+  "Objektive & Größe/Größe/Gewicht": "Reisen mit wenig Gepäck"
+ },
+ "compacts": {
+  "Fotos/Bildqualität": "gute Fotos ohne Aufwand",
+  "Zoom": "weit entfernte Motive",
+  "Video": "Videos",
+  "Unterwegs/Gewicht": "die Jackentasche",
+  "Unterwegs/Akku (CIPA)": "lange Ausflüge",
+  "Bedienung": "Fotografieren mit Sucher"
+ },
+ "actioncams": {
+  "Bild & Video/Bildqualität": "scharfe Actionvideos",
+  "Robustheit": "Tauchen",
+  "Größe": "Aufnahmen am Helm",
+  "Vielseitigkeit/Perspektive": "360-Grad-Aufnahmen",
+  "Vielseitigkeit/Speicher & Extras": "Filmen ohne Speicherkarte",
+  "Bedienung": "Einsteiger"
+ },
+ "drones": {
+  "Aufnahmen/Kamera & Bild": "hochwertige Luftaufnahmen",
+  "Flugzeit": "lange Flüge",
+  "Sicherheit": "Flüge zwischen Bäumen",
+  "Gewicht & Regeln": "Fliegen mit wenig Vorschriften",
+  "Bedienung": "Einsteiger"
+ },
+ "tvs": {
+  "Bildqualität/Kontrast/Schwarz": "Filme im dunklen Zimmer",
+  "Bildqualität/Farben/Genauigkeit": "natürliche Farben",
+  "Helligkeit & HDR/Spitzenhelligkeit": "HDR-Filme",
+  "Helligkeit & HDR/Entspiegelung": "helle Wohnzimmer",
+  "Gaming/HDMI 2.1/120 Hz+": "Konsolen mit 120 Hz",
+  "Gaming/Input Lag": "schnelle Spiele",
+  "Ton & Bedienung/Eingebauter Ton": "guten Ton ohne Soundbar",
+  "Ton & Bedienung/Bedienung/System": "einfache Bedienung",
+  "Ausstattung/HDR-Formate": "alle HDR-Formate beim Streaming"
+ },
+ "beamer": {
+  "Bild/Schärfe & Farben": "scharfe Filmabende",
+  "Helligkeit": "Räume mit Restlicht",
+  "Smart & Ton/Smart-TV": "Streaming ohne Zusatzgerät",
+  "Smart & Ton/Lautsprecher": "Ton ohne Zusatzboxen",
+  "Aufstellung": "schwierige Aufstellorte",
+  "Mobilität": "Filmabende im Garten"
+ },
+ "streamers": {
+  "Bild & Ton": "bestes Bild",
+  "Tempo & Bedienung": "flotte Bedienung",
+  "Apps & Dienste/App-Auswahl": "viele Streamingdienste",
+  "Apps & Dienste/Wenig Werbung & Bindung": "Startbildschirme ohne viel Werbung",
+  "Anschlüsse & Speicher/Speicher": "viel Speicher für eigene Apps",
+  "Anschlüsse & Speicher/Anschlüsse": "Anschluss per Netzwerkkabel"
+ },
+ "consoles": {
+  "Leistung/Grafik": "beste Grafik",
+  "Leistung/Ladezeiten": "kurze Ladezeiten",
+  "Spiele-Angebot/Exklusivspiele": "bekannte Exklusivspiele",
+  "Spiele-Angebot/Spieleauswahl/Abo": "große Spieleauswahl",
+  "Mobilität/Unterwegs spielen": "Spielen unterwegs",
+  "Mobilität/TV und mobil": "den Wechsel vom Fernseher in die Hand",
+  "Ausstattung/Speicherplatz": "viele Spiele gleichzeitig",
+  "Laufende Kosten": "günstige Spiele auf Dauer"
+ },
+ "mice": {
+  "Spielen/Abtastrate": "E-Sport",
+  "Gewicht": "leichtes Führen über Stunden",
+  "Akku/Laufzeit": "wochenlanges Spielen ohne Laden",
+  "Akku/Laden & Verbinden": "Wechsel zwischen mehreren Rechnern",
+  "Tasten & Extras": "Rollenspiele mit vielen Tasten"
+ },
+ "keyboards": {
+  "Spielen/Tasten & Reaktion": "E-Sport",
+  "Tippen": "leises Tippen",
+  "Ausstattung/Anschluss": "Spielen ohne Kabel",
+  "Ausstattung/Ausstattung": "viele Extras",
+  "Platz": "kleine Schreibtische"
+ },
+ "headsets": {
+  "Klang/Klang & Ortung": "genaue Ortung in Shootern",
+  "Mikrofon": "Teamchat",
+  "Tragekomfort/Gewicht": "wenig Gewicht auf dem Kopf",
+  "Tragekomfort/Sitz & Polster": "bequemes Tragen",
+  "Akku": "viele Tage ohne Laden",
+  "Anschlüsse": "viele verschiedene Geräte"
+ },
+ "soundbars": {
+  "Klang/Film & Raumklang": "Filme mit Raumklang",
+  "Klang/Musik": "reines Musikhören",
+  "Bass/Bass ohne Subwoofer": "kräftigen Bass",
+  "Bass/Erweiterbar": "späteren Ausbau",
+  "Sprache": "klare Dialoge",
+  "Anschlüsse & Streaming/Anschlüsse": "viele Zuspieler",
+  "Anschlüsse & Streaming/Streaming": "Streaming vom Handy",
+  "Größe & Alltag/Größe": "enge Regale"
+ },
+ "hifi": {
+  "Klang/Detail/Transparenz": "feinen Klang",
+  "Klang/Bass": "Musik mit viel Bass",
+  "Einfachheit": "Musik ohne Verstärker",
+  "Anschlüsse/Fernseher (HDMI)": "Fernsehton",
+  "Anschlüsse/Streaming/Bluetooth": "Musik per WLAN",
+  "Anschlüsse/Plattenspieler": "Plattenspieler",
+  "Aufstellung": "kleine Räume"
+ },
+ "multiroom": {
+  "Klang/Detail": "klaren Klang",
+  "Klang/Bass/Volumen": "große Räume",
+  "Streaming/AirPlay (Apple)": "Musik vom iPhone",
+  "Streaming/Chromecast/Spotify Connect": "Musik von Spotify",
+  "Sprachsteuerung": "Sprachbefehle",
+  "Multiroom": "Musik in mehreren Räumen",
+  "Ausstattung/Tragbar": "den Garten"
+ },
+ "bluetooth": {
+  "Klang/Klarheit": "klare Stimmen",
+  "Klang/Bass": "Musik mit viel Bass",
+  "Klang/Lautstärke": "Partys im Freien",
+  "Akku": "lange Tage ohne Steckdose",
+  "Robustheit": "den Pool",
+  "Mobilität": "den Rucksack",
+  "Ausstattung": "viele Extras"
+ },
+ "avr": {
+  "Klang/Filme & Surround": "Filme mit Raumklang",
+  "Klang/Musik": "reines Musikhören",
+  "Kanäle & Leistung/Endstufen & Atmos-Ausbau": "viele Lautsprecher mit Atmos",
+  "Kanäle & Leistung/Kraft für große Räume": "große Räume",
+  "Einmessung": "schwierige Räume",
+  "Anschlüsse & Streaming/HDMI 2.1 & Gaming": "Konsolen mit 120 Hz",
+  "Anschlüsse & Streaming/Streaming & Multiroom": "Musik in mehreren Räumen",
+  "Bedienung": "Einsteiger"
+ },
+ "hk-front": {
+  "Klang/Details & Natürlichkeit": "feinen Klang",
+  "Klang/Bass & Dynamik": "Musik mit viel Bass",
+  "Heimkino/Pegel & Wucht": "laute Filmabende",
+  "Aufstellung/Kleine Räume": "kleine Räume",
+  "Aufstellung/Nah an der Wand": "Plätze nah an der Wand",
+  "Verstärker": "einfache Receiver"
+ },
+ "hk-center": {
+  "Stimmen/Klare Stimmen": "klare Dialoge",
+  "Stimmen/Für alle Sitzplätze": "breite Sofas",
+  "Klang/Pegel": "laute Filmabende",
+  "Größe": "niedrige TV-Möbel"
+ },
+ "hk-sub": {
+  "Tiefgang & Druck/Tiefgang": "tiefsten Bass",
+  "Tiefgang & Druck/Pegel": "große Räume",
+  "Präzision": "Musik",
+  "Größe": "kleine Räume",
+  "Einrichtung/App & Einmessung": "einfaches Einrichten per App"
+ },
+ "hk-atmos": {
+  "Höheneffekt": "Ton von oben",
+  "Klang": "guten Klang",
+  "Flexibel": "Montage an Wand oder Decke"
+ },
+ "hk-sets": {
+  "Raumklang/Surround-Effekt": "Ton von allen Seiten",
+  "Raumklang/Ton von oben": "Ton von oben",
+  "Klang/Stimmen & Musik": "klare Stimmen",
+  "Klang/Bass": "kräftigen Bass",
+  "Einfachheit": "schnellen Aufbau ohne Kabelsalat",
+  "Ausbau": "späteren Ausbau"
+ },
+ "robots": {
+  "Saugen/Teppich": "Teppiche",
+  "Saugen/Harte Böden/Sand": "Hartböden",
+  "Saugen/Tierhaare": "Haushalte mit Haustieren",
+  "Wischen/Flecken": "eingetrocknete Flecken",
+  "Navigation/Hinderniserkennung": "Zimmer voller Kabel",
+  "Navigation/Schwellen/Navigation": "Türschwellen",
+  "Station & Wartung/Selbstreinigung": "wenig Handarbeit",
+  "Alltag/Fläche pro Ladung": "große Wohnungen"
+ },
+ "stickvacs": {
+  "Saugen/Teppich & Hartboden": "gründliches Saugen",
+  "Akku": "große Wohnungen",
+  "Handhabung/Gewicht": "Saugen über Kopf",
+  "Handhabung/Lautstärke": "leises Saugen",
+  "Entleeren/Staubbehälter": "seltenes Leeren",
+  "Entleeren/Absaugstation": "staubfreies Entleeren"
+ },
+ "wetvacs": {
+  "Wischen/Flecken & Kanten": "hartnäckige Flecken",
+  "Akku": "große Wohnungen",
+  "Wartung/Selbstreinigung": "wenig Handarbeit",
+  "Wartung/Frischwassertank": "seltenes Nachfüllen von Wasser",
+  "Handhabung/Gewicht": "leichtes Tragen zwischen Etagen",
+  "Handhabung/Lautstärke": "leises Putzen"
+ },
+ "mowers": {
+  "Mähen/Schnittbreite": "schnelles Mähen",
+  "Fläche & Gelände/Fläche": "große Gärten",
+  "Fläche & Gelände/Steigung": "Hänge",
+  "Navigation": "verwinkelte Gärten",
+  "Einrichtung": "Start ohne Begrenzungskabel"
+ },
+ "seccams": {
+  "Bild/Auflösung": "erkennbare Gesichter",
+  "Bild/Nachtsicht": "Aufnahmen bei Nacht",
+  "Überblick": "große Flächen",
+  "Montage & Strom": "Montage ohne Kabel",
+  "Folgekosten": "Nutzung ohne Abo",
+  "Abschreckung": "Abschreckung mit Sirene"
+ },
+ "airfryers": {
+  "Garen/Höchsttemperatur": "knuspriges Garen",
+  "Platz im Korb/Fassungsvermögen": "Familien",
+  "Platz im Korb/Zwei Gerichte gleichzeitig": "zwei Gerichte gleichzeitig",
+  "Bedienung/Programme & Extras": "viele Programme",
+  "Bedienung/Reinigung": "einfaches Saubermachen",
+  "Stellfläche": "kleine Küchen"
+ },
+ "coffee": {
+  "Kaffee/Einstellungen": "Kaffee genau nach Geschmack",
+  "Milch": "Milchschaum",
+  "Reinigung": "wenig Putzen",
+  "Auswahl": "viele Kaffeearten",
+  "Größe/Breite": "kleine Küchen",
+  "Größe/Wassertank": "große Haushalte"
+ },
+ "washers": {
+  "Waschergebnis": "saubere Wäsche",
+  "Energie & Wasser": "niedrige Stromkosten",
+  "Lautstärke": "Wohnungen mit dünnen Wänden",
+  "Kapazität": "Familien",
+  "Langlebigkeit & Komfort/Langlebigkeit": "viele Jahre Nutzung",
+  "Langlebigkeit & Komfort/Komfort/Smart": "Steuerung per App"
+ }
+}

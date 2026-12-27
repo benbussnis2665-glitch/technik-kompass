@@ -1,0 +1,14 @@
+{
+ "_": "Startseite. gefragt: bekannte Geräte [Rangliste, Produktname n]. einstiege: Text, Rangliste und Höchstpreis; das genannte Gerät rechnet der Build aus.",
+ "gefragt": [["handys", "iPhone 17"], ["handys", "iPhone 18 Pro"], ["handys", "Samsung Galaxy S26"], ["handys", "Google Pixel 10a"], ["in-ear", "AirPods Pro 3"], ["over-ear", "Sony WH-1000XM6"], ["consoles", "PlayStation 5"], ["consoles", "Nintendo Switch 2"]],
+ "einstiege": [
+  {"t": "Handy bis 400 €", "g": "handys", "bis": 400},
+  {"t": "Handy bis 600 €", "g": "handys", "bis": 600},
+  {"t": "In-Ears bis 100 €", "g": "in-ear", "bis": 100},
+  {"t": "Kopfhörer bis 200 €", "g": "over-ear", "bis": 200},
+  {"t": "Laptop bis 1.000 €", "g": "laptops", "bis": 1000},
+  {"t": "Tablet bis 500 €", "g": "tablets", "bis": 500},
+  {"t": "Smartwatch bis 200 €", "g": "watches", "bis": 200},
+  {"t": "Fernseher bis 1.000 €", "g": "tvs", "bis": 1000}
+ ]
+}

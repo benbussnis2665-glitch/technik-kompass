@@ -1,0 +1,370 @@
+{
+"_": "Empfehlungen „Am besten für“. Das Gerät wird bei jedem Bau berechnet (tools/empfehlung.py): bestes lieferbares Gerät mit fester Wertung nach dem Kriterium. nach: gesamt, pl (Preis-Leistung), preis (günstigstes) oder Kategorie bzw. Kategorie/Unterpunkt. bis: Höchstpreis. ab: Mindestnote. wo/nicht: Muster auf ein Datenfeld, unter: Text dazu. Bewusste Abweichung: geraet und grund, beides steht dann auf der Seite. Nie Preise in Texte schreiben.",
+"handys": [
+  {"fuer": "Fotos", "nach": ["Kamera"]},
+  {"fuer": "Video", "nach": ["Kamera/Video"]},
+  {"fuer": "Zocken", "nach": ["Chip/Gaming-Praxis", "Chip/GPU"]},
+  {"fuer": "Ausdauer", "nach": ["Akku/Laufzeit Alltag"]},
+  {"fuer": "Preis-Leistung", "nach": ["pl"]},
+  {"fuer": "Bis 400 €", "nach": ["gesamt"], "bis": 400}
+],
+"in-ear": [
+  {"fuer": "Musik & Klang", "nach": ["Klang"]},
+  {"fuer": "Flugzeug & Bahn", "nach": ["ANC"]},
+  {"fuer": "Telefonieren", "nach": ["Mikrofon"]},
+  {"fuer": "Längster Akku", "nach": ["Akku/Laufzeit Buds (ANC an)"]},
+  {"fuer": "Preis-Leistung", "nach": ["pl"]},
+  {"fuer": "Sport", "nach": ["Komfort & Ausstattung/Sitz/Komfort", "Komfort & Ausstattung/Wasserschutz"]},
+  {"fuer": "Günstig mit starkem ANC", "nach": ["ANC"], "bis": 100}
+],
+"over-ear": [
+  {"fuer": "Musik & Klang", "nach": ["Klang"]},
+  {"fuer": "Flugzeug & Bahn", "nach": ["ANC"]},
+  {"fuer": "Telefonie & Homeoffice", "nach": ["Mikrofon"]},
+  {"fuer": "Längster Akku", "nach": ["Akku/Laufzeit (ANC an)"]},
+  {"fuer": "Komfort", "nach": ["Komfort & Verarbeitung/Gewicht/Komfort"]},
+  {"fuer": "Preis-Leistung", "nach": ["pl"]}
+],
+"sport-hp": [
+  {"fuer": "Laufen mit Puls", "nach": ["gesamt"], "ab": {"Sport-Extras/Pulsmessung": 7.0}, "unter": "Geräten mit Pulsmessung"},
+  {"fuer": "Draußen sicher hören", "nach": ["Umgebung hören"]},
+  {"fuer": "Bequem im Alltag und beim Sport", "nach": ["Halt & Komfort"]},
+  {"fuer": "Schwimmen", "nach": ["gesamt"], "ab": {"Akku & Robustheit/Schweiß & Wasser": 9.0}, "wo": {"sp.Schutzklasse": "IP.8"}, "unter": "Geräten, die Untertauchen vertragen"},
+  {"fuer": "Günstig", "nach": ["preis"]}
+],
+"studio-hp": [
+  {"fuer": "Abmischen", "nach": ["Klang/Neutral zum Abmischen"]},
+  {"fuer": "Aufnehmen", "nach": ["Bauart/Abschirmung beim Aufnehmen"]},
+  {"fuer": "Lange Sessions", "nach": ["Komfort/Lange Sessions"]},
+  {"fuer": "Laut am Handy", "nach": ["Praxis/Laut genug am Interface/Handy"]},
+  {"fuer": "Günstig", "nach": ["preis"]}
+],
+"iem": [
+  {"fuer": "Einstieg bis 50 €", "nach": ["gesamt"], "bis": 50},
+  {"fuer": "Neutral abgestimmt", "nach": ["Klang & Abstimmung/Abstimmung"]},
+  {"fuer": "Bequem für lange Tage", "nach": ["Passform & Isolation/Sitz & Komfort"]},
+  {"fuer": "Feinste Details", "nach": ["Klang & Abstimmung/Details & Auflösung"]},
+  {"fuer": "Bühne und Proben", "nach": ["Passform & Isolation/Isolation"]}
+],
+"laptops": [
+  {"fuer": "Schule & Uni bis 1.500 €", "nach": ["gesamt"], "bis": 1500},
+  {"fuer": "Längster Akku", "nach": ["Akku/WLAN/Surfen"]},
+  {"fuer": "Leichtestes Gerät", "nach": ["Mobilität/Gewicht"]},
+  {"fuer": "Beste Tastatur", "nach": ["Verarbeitung & Ausstattung/Tastatur/Touchpad"]},
+  {"fuer": "Bestes Display", "nach": ["Display"]},
+  {"fuer": "Mit Windows", "nach": ["gesamt"], "wo": {"fx.os": "^win"}, "unter": "Laptops mit Windows"}
+],
+"creator": [
+  {"fuer": "Videoschnitt", "nach": ["Leistung/Creator-Apps"]},
+  {"fuer": "Grafikleistung pur", "nach": ["Leistung/Grafik/GPU"]},
+  {"fuer": "Windows mit Ausdauer", "nach": ["Akku"], "wo": {"fx.os": "^win"}, "unter": "Laptops mit Windows"},
+  {"fuer": "Bestes Display", "nach": ["Display"]},
+  {"fuer": "Am mobilsten", "nach": ["Mobilität"]},
+  {"fuer": "Preis-Leistung", "nach": ["pl"]}
+],
+"gaming-laptops": [
+  {"fuer": "Am stärksten", "nach": ["Leistung"]},
+  {"fuer": "Klein und leicht", "nach": ["Mobilität"]},
+  {"fuer": "Bestes Display", "nach": ["Display"]},
+  {"fuer": "Preis-Leistung", "nach": ["pl"]}
+],
+"budget-laptops": [
+  {"fuer": "Langer Akku mit Windows", "nach": ["Akku/WLAN/Surfen"], "wo": {"fx.os": "^win"}, "unter": "Laptops mit Windows"},
+  {"fuer": "Schnellstes Gerät", "nach": ["Leistung"]},
+  {"fuer": "Günstig", "nach": ["preis"]}
+],
+"minipcs": [
+  {"fuer": "Spiele", "nach": ["Tempo/Grafik"]},
+  {"fuer": "Leise und sparsam", "nach": ["Leise & sparsam"]},
+  {"fuer": "Windows im Büro", "nach": ["gesamt"], "bis": 1000, "wo": {"sp.Betriebssystem": "Windows"}, "unter": "Mini-PCs mit Windows"},
+  {"fuer": "Zum Aufrüsten", "nach": ["Speicher/Aufrüsten"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"tablets": [
+  {"fuer": "Bestes Android-Tablet", "nach": ["gesamt"], "nicht": {"n": "^iPad|Surface"}, "unter": "Android-Tablets"},
+  {"fuer": "Preis-Leistung", "nach": ["pl"]},
+  {"fuer": "Längste Laufzeit", "nach": ["Akku/Laufzeit"]},
+  {"fuer": "Klein & leicht", "nach": ["Mobilität & Verarbeitung/Gewicht & Größe"]},
+  {"fuer": "Zeichnen & Arbeiten", "nach": ["Stift & Arbeiten"]},
+  {"fuer": "Günstig", "nach": ["preis"]}
+],
+"ereader": [
+  {"fuer": "Lesen", "nach": ["Lesen & Komfort"]},
+  {"fuer": "Onleihe", "nach": ["gesamt"], "ab": {"Inhalte & Formate/Onleihe & EPUB": 8.0}, "unter": "E-Readern mit Onleihe"},
+  {"fuer": "Farbe", "nach": ["gesamt"], "ab": {"Display/Farbe": 5.0}, "unter": "E-Readern mit Farbdisplay"},
+  {"fuer": "Notizen & PDFs", "nach": ["Lesen & Komfort/Schreiben & Stift"]},
+  {"fuer": "Günstig", "nach": ["preis"]}
+],
+"watches": [
+  {"fuer": "Beste für iPhone", "nach": ["gesamt"], "wo": {"n": "^Apple Watch"}, "unter": "Apple Watches"},
+  {"fuer": "Smartwatch für Android", "nach": ["Smarte Funktionen"], "nicht": {"n": "Apple Watch"}, "unter": "Uhren für Android-Handys"},
+  {"fuer": "Laufen & Triathlon", "nach": ["Sport & GPS"]},
+  {"fuer": "Outdoor & Abenteuer", "nach": ["Akku/Laufzeit mit GPS"]},
+  {"fuer": "Gesundheit", "nach": ["Gesundheit"]},
+  {"fuer": "Günstig", "nach": ["preis"]}
+],
+"rings": [
+  {"fuer": "Schlaf und Gesundheit", "nach": ["Gesundheit & Schlaf"]},
+  {"fuer": "Lange Laufzeit", "nach": ["Akku & Tragen/Akkulaufzeit"]},
+  {"fuer": "Ohne Abo", "nach": ["gesamt"], "ab": {"Folgekosten & Handy/Abo": 9.0}, "unter": "Ringen ohne Abo"},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"monitors-gaming": [
+  {"fuer": "Bestes Bild", "nach": ["Bild"]},
+  {"fuer": "Schnelle Spiele", "nach": ["Gaming-Tempo"]},
+  {"fuer": "4K für Arbeit und Spiel", "nach": ["gesamt"], "wo": {"s": "4K"}, "unter": "4K-Monitoren"},
+  {"fuer": "Ultrawide", "nach": ["gesamt"], "wo": {"s": "(?i)ultrawide|21:9|34\"|39\"|45\"|49\""}, "unter": "Ultrawide-Monitoren"},
+  {"fuer": "Preis-Leistung", "nach": ["pl"]}
+],
+"monitors-office": [
+  {"fuer": "Foto & Video", "nach": ["Bildqualität"]},
+  {"fuer": "Am hellsten", "nach": ["Helligkeit"]},
+  {"fuer": "Laptop mit einem Kabel", "nach": ["Anschlüsse & Laden"]},
+  {"fuer": "Preis-Leistung", "nach": ["pl"]}
+],
+"chargers": [
+  {"fuer": "Reisen", "nach": ["Größe & Mobilität"]},
+  {"fuer": "Viel Leistung", "nach": ["Leistung"]},
+  {"fuer": "Viele Geräte", "nach": ["Ausstattung/Anzahl Anschlüsse"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"cables": [
+  {"fuer": "Laden", "nach": ["Ladeleistung"]},
+  {"fuer": "Daten", "nach": ["Daten/Datenrate"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"powerbanks": [
+  {"fuer": "Leistung pur", "nach": ["Leistung"]},
+  {"fuer": "Kabellos laden", "nach": ["Kabellos"]},
+  {"fuer": "Reisen", "nach": ["Mobilität"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"powerstations": [
+  {"fuer": "Stromausfall zu Hause", "nach": ["Kapazität & Leistung"]},
+  {"fuer": "Leicht unterwegs", "nach": ["Mobilität/Gewicht"]},
+  {"fuer": "Schnell voll", "nach": ["Laden/Ladezeit"]},
+  {"fuer": "Preis-Leistung", "nach": ["pl"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"ssds": [
+  {"fuer": "Schnell", "nach": ["Tempo/Lesen (max.)"]},
+  {"fuer": "Robust", "nach": ["Robustheit"]},
+  {"fuer": "Klein und leicht", "nach": ["Größe/Gewicht"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"wireless": [
+  {"fuer": "Schnell laden", "nach": ["Ladeleistung"]},
+  {"fuer": "Mehrere Geräte", "nach": ["Geräte gleichzeitig"]}
+],
+"routers": [
+  {"fuer": "DSL", "nach": ["gesamt"], "wo": {"sp.Internetanschluss": "DSL"}, "unter": "Routern mit DSL-Modem"},
+  {"fuer": "Glasfaser", "nach": ["gesamt"], "wo": {"sp.Internetanschluss": "(?i)glasfaser"}, "unter": "Routern mit Glasfaser-Anschluss"},
+  {"fuer": "Kabelanschluss", "nach": ["gesamt"], "wo": {"sp.Internetanschluss": "(?i)kabel"}, "unter": "Routern mit Kabel-Modem"},
+  {"fuer": "Schnelles WLAN", "nach": ["WLAN/WLAN-Tempo"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"printers": [
+  {"fuer": "Günstig drucken", "nach": ["Folgekosten"]},
+  {"fuer": "Fotos", "nach": ["Druckqualität/Fotos"]},
+  {"fuer": "Viel Text, schnell", "nach": ["Tempo & Papier/Tempo S/W"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"webcams": [
+  {"fuer": "Bestes Bild", "nach": ["Bild"]},
+  {"fuer": "Vorträge mit Bewegung", "nach": ["Autofokus & Verfolgung/Verfolgung"]},
+  {"fuer": "Streaming mit flüssigem Bild", "nach": ["Bild/Bildrate"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"printers3d": [
+  {"fuer": "Einstieg", "nach": ["Bedienung & Einstieg"]},
+  {"fuer": "Große Teile", "nach": ["Bauraum"]},
+  {"fuer": "Mehrere Farben", "nach": ["Material & Farben/Farbwechsel"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"cases": [
+  {"fuer": "Sturzschutz", "nach": ["Schutz/Sturzschutz"]}
+],
+"cameras": [
+  {"fuer": "Bildqualität pur", "nach": ["Bildqualität"]},
+  {"fuer": "Sport und Tiere", "nach": ["Autofokus & Tempo"]},
+  {"fuer": "Video", "nach": ["Video"]},
+  {"fuer": "Klein und leicht", "nach": ["Objektive & Größe/Größe/Gewicht"]},
+  {"fuer": "Vollformat zum guten Preis", "nach": ["pl"], "wo": {"s": "Vollformat"}, "unter": "Vollformat-Kameras"},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"compacts": [
+  {"fuer": "Beste Fotos", "nach": ["Fotos/Bildqualität"]},
+  {"fuer": "Viel Zoom", "nach": ["Zoom/Optischer Zoom"]},
+  {"fuer": "Vlog", "nach": ["Video/Video & Selfie"]},
+  {"fuer": "Für die Jackentasche", "nach": ["Unterwegs/Gewicht"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"actioncams": [
+  {"fuer": "Bestes Bild", "nach": ["Bild & Video/Bildqualität"]},
+  {"fuer": "360-Grad-Video", "nach": ["gesamt"], "wo": {"s": "360"}, "unter": "360-Grad-Kameras"},
+  {"fuer": "Tauchen", "nach": ["Robustheit"]},
+  {"fuer": "Winzig", "nach": ["Größe/Gewicht"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"drones": [
+  {"fuer": "Beste Bildqualität", "nach": ["Aufnahmen/Kamera & Bild"]},
+  {"fuer": "Lange fliegen", "nach": ["Flugzeit"]},
+  {"fuer": "Unter 250 g", "nach": ["gesamt"], "ab": {"Gewicht & Regeln/Gewicht": 9.0}, "unter": "Drohnen unter 250 g"},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"tvs": [
+  {"fuer": "Filme im Dunkeln", "nach": ["Bildqualität/Kontrast/Schwarz"]},
+  {"fuer": "Heller Raum", "nach": ["Helligkeit & HDR"]},
+  {"fuer": "Gaming", "nach": ["Gaming"]},
+  {"fuer": "Bester Ton im TV", "nach": ["Ton & Bedienung/Eingebauter Ton"]},
+  {"fuer": "Preis-Leistung", "nach": ["pl"]}
+],
+"beamer": [
+  {"fuer": "Bestes Bild", "nach": ["Bild"]},
+  {"fuer": "Heller Raum", "nach": ["Helligkeit"]},
+  {"fuer": "Komplettpaket", "nach": ["Smart & Ton"]},
+  {"fuer": "Unterwegs", "nach": ["Mobilität"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"streamers": [
+  {"fuer": "Bild & Ton", "nach": ["Bild & Ton"]},
+  {"fuer": "Viele Apps", "nach": ["Apps & Dienste"]},
+  {"fuer": "Schnell und einfach", "nach": ["Tempo & Bedienung"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"consoles": [
+  {"fuer": "Beste Grafik", "nach": ["Leistung/Grafik"]},
+  {"fuer": "Familie & Unterwegs", "nach": ["Mobilität"]},
+  {"fuer": "Exklusive Spiele", "nach": ["Spiele-Angebot/Exklusivspiele"]},
+  {"fuer": "Große Spieleauswahl", "nach": ["Spiele-Angebot/Spieleauswahl/Abo"]}
+],
+"mice": [
+  {"fuer": "Shooter", "nach": ["Spielen"]},
+  {"fuer": "Am leichtesten", "nach": ["Gewicht"]},
+  {"fuer": "Viele Tasten", "nach": ["Tasten & Extras"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"keyboards": [
+  {"fuer": "Schnelle Spiele", "nach": ["Spielen/Tasten & Reaktion"]},
+  {"fuer": "Tippen", "nach": ["Tippen"]},
+  {"fuer": "Wenig Platz", "nach": ["Platz"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"headsets": [
+  {"fuer": "Klang & Ortung", "nach": ["Klang/Klang & Ortung"]},
+  {"fuer": "Bestes Mikrofon", "nach": ["Mikrofon"]},
+  {"fuer": "Sehr lange Laufzeit", "nach": ["Akku/Laufzeit"]},
+  {"fuer": "Bequem", "nach": ["Tragekomfort"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"soundbars": [
+  {"fuer": "Filme", "nach": ["Klang/Film & Raumklang"]},
+  {"fuer": "Musik", "nach": ["Klang/Musik"]},
+  {"fuer": "Klare Stimmen", "nach": ["Sprache"]},
+  {"fuer": "Kleiner Raum", "nach": ["Größe & Alltag/Größe"]},
+  {"fuer": "Preis-Leistung", "nach": ["pl"]}
+],
+"hifi": [
+  {"fuer": "Bester Klang", "nach": ["Klang"]},
+  {"fuer": "Alles in einem", "nach": ["Einfachheit"]},
+  {"fuer": "Fernseher und Streaming", "nach": ["Anschlüsse"]},
+  {"fuer": "Preis-Leistung", "nach": ["pl"]}
+],
+"multiroom": [
+  {"fuer": "Bester Klang", "nach": ["Klang"]},
+  {"fuer": "Streaming", "nach": ["Streaming"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"bluetooth": [
+  {"fuer": "Party", "nach": ["Klang/Lautstärke"]},
+  {"fuer": "Lange Laufzeit", "nach": ["Akku"]},
+  {"fuer": "Rucksack", "nach": ["Mobilität"]},
+  {"fuer": "Preis-Leistung", "nach": ["pl"]}
+],
+"avr": [
+  {"fuer": "Filme & Surround", "nach": ["Klang/Filme & Surround"]},
+  {"fuer": "Musik", "nach": ["Klang/Musik"]},
+  {"fuer": "Beste Einmessung", "nach": ["Einmessung"]},
+  {"fuer": "Gaming", "nach": ["Anschlüsse & Streaming/HDMI 2.1 & Gaming"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"hk-front": [
+  {"fuer": "Bester Klang", "nach": ["Klang"]},
+  {"fuer": "Heimkino", "nach": ["Heimkino"]},
+  {"fuer": "Kleine Räume", "nach": ["Aufstellung/Kleine Räume"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"hk-center": [
+  {"fuer": "Klare Stimmen", "nach": ["Stimmen"]},
+  {"fuer": "Viel Pegel", "nach": ["Klang/Pegel"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"hk-sub": [
+  {"fuer": "Tiefer Bass", "nach": ["Tiefgang & Druck"]},
+  {"fuer": "Kompakt", "nach": ["Größe"]},
+  {"fuer": "Musik", "nach": ["Präzision"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"hk-atmos": [
+  {"fuer": "Höheneffekt", "nach": ["Höheneffekt"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"hk-sets": [
+  {"fuer": "Raumklang", "nach": ["Raumklang"]},
+  {"fuer": "Ohne Receiver", "nach": ["gesamt"], "wo": {"sp.Braucht Receiver": "(?i)^nein"}, "unter": "Sets ohne Receiver"},
+  {"fuer": "Mit Receiver", "nach": ["gesamt"], "wo": {"sp.Braucht Receiver": "(?i)^ja"}, "unter": "Sets mit Receiver"},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"robots": [
+  {"fuer": "Saugen", "nach": ["Saugen"]},
+  {"fuer": "Wischen", "nach": ["Wischen"]},
+  {"fuer": "Haustiere", "nach": ["Saugen/Tierhaare"]},
+  {"fuer": "Unordnung", "nach": ["Navigation/Hinderniserkennung"]},
+  {"fuer": "Preis-Leistung", "nach": ["pl"]}
+],
+"stickvacs": [
+  {"fuer": "Saugkraft", "nach": ["Saugen/Teppich & Hartboden"]},
+  {"fuer": "Leicht", "nach": ["Handhabung/Gewicht"]},
+  {"fuer": "Viel Ausdauer", "nach": ["Akku"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"wetvacs": [
+  {"fuer": "Hartnäckige Flecken", "nach": ["Wischen/Flecken & Kanten"]},
+  {"fuer": "Große Flächen", "nach": ["Akku/Laufzeit"]},
+  {"fuer": "Leicht und leise", "nach": ["Handhabung"]},
+  {"fuer": "Preis-Leistung", "nach": ["pl"]}
+],
+"mowers": [
+  {"fuer": "Große Flächen", "nach": ["Fläche & Gelände/Fläche"]},
+  {"fuer": "Steile Hänge", "nach": ["Fläche & Gelände/Steigung"]},
+  {"fuer": "Einfach einrichten", "nach": ["Einrichtung"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"seccams": [
+  {"fuer": "Schärfstes Bild", "nach": ["Bild/Auflösung"]},
+  {"fuer": "Nachts", "nach": ["Bild/Nachtsicht"]},
+  {"fuer": "Alles im Blick", "nach": ["Überblick"]},
+  {"fuer": "Ohne Abo", "nach": ["Folgekosten"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"airfryers": [
+  {"fuer": "Familie", "nach": ["Platz im Korb/Fassungsvermögen"]},
+  {"fuer": "Zwei Gerichte gleichzeitig", "nach": ["gesamt"], "ab": {"Platz im Korb/Zwei Gerichte gleichzeitig": 7.0}, "unter": "Geräten für zwei Gerichte"},
+  {"fuer": "Wenig Stellfläche", "nach": ["Stellfläche"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"coffee": [
+  {"fuer": "Viele Getränke", "nach": ["Auswahl"]},
+  {"fuer": "Milchschaum", "nach": ["Milch"]},
+  {"fuer": "Wenig Arbeit", "nach": ["Reinigung"]},
+  {"fuer": "Kleine Küche", "nach": ["Größe/Breite"]},
+  {"fuer": "Kleiner Preis", "nach": ["preis"]}
+],
+"washers": [
+  {"fuer": "Beste Testnote", "nach": ["Waschergebnis"]},
+  {"fuer": "Leise", "nach": ["Lautstärke"]},
+  {"fuer": "Große Familie", "nach": ["Kapazität"]},
+  {"fuer": "Sparsam", "nach": ["Energie & Wasser"]},
+  {"fuer": "Langlebig", "nach": ["Langlebigkeit & Komfort/Langlebigkeit"]}
+]
+}

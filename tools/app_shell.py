@@ -6,6 +6,7 @@ Reihenfolge: Kopfzeile, Farben und Schrift, Gleichstand, vergangene Termine, Dat
 """
 import json, re
 import datenlage, veraltet
+import app_regeln, app_wege
 from app_berater import DATA_JS, LISTS, ADVISOR, WEB
 
 TIE = "Gleichauf an der Spitze"
@@ -75,6 +76,8 @@ main p a,main li a,main .note a,.db p a,.db li a,footer a,.lderr a{text-decorati
 .tkload{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);z-index:80;max-width:calc(100vw - 32px);padding:10px 18px;border-radius:14px;background:var(--ink);color:var(--bg);font-size:14.5px;opacity:0;visibility:hidden;transition:opacity .2s,transform .2s,visibility .2s}.tkload.on{opacity:1;visibility:visible;transform:translate(-50%,0)}
 .tkload.err{background:var(--card);color:var(--err);border:1px solid var(--err)}.lderr{color:var(--err);font-size:16px}
 .wait{opacity:.6;cursor:progress}
+.nurvor{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.hlpb{display:block;width:100%;text-align:left;margin-top:8px;padding:12px 14px;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}.hlpb:hover{background:var(--card-2)}.hlpb b{display:block}.hlpb span{display:block;margin-top:2px;font-size:14px;color:var(--muted)}.hlp{border-color:var(--btn)}
 /* Platz freihalten, damit beim Laden nichts springt */
 main{min-height:100vh}nav.nav{min-height:46px}.ldw{display:grid;place-items:center;align-content:center;gap:14px;min-height:60vh;color:var(--muted)}.ldw span{width:28px;height:28px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--btn);animation:ldw 1s linear infinite}@keyframes ldw{to{transform:rotate(1turn)}}@media (prefers-reduced-motion:reduce){.ldw span{animation:none}}
 .oldx,.impx,.ovx,.vkx{display:block;font-size:12px;font-weight:500;color:var(--muted)}.impx{color:var(--a3)}.ovx{color:var(--a4)}
@@ -175,7 +178,7 @@ def apply(app, DATA, css_v, honest, imports):
     sub(BUY_OLD, BUY_NEW)
 
     # Datenlage und Preise: Anteile in Gerätereihenfolge, Import-Geräte mit geschätztem Endpreis
-    dl = {g["id"]: [[*p["_dl"]["pct"][:3], int(p["_dl"]["prov"]), int(p["_dl"]["unk"]), [g["_cats"].index(c) for c in p["_dl"]["full"]], p["_dl"]["pct"][3], int(p["_dl"]["linked"])] for p in g["products"]] for g in DATA["groups"]}
+    dl = {g["id"]: [[*p["_dl"]["pct"][:3], int(p["_dl"]["prov"]), int(p["_dl"]["unk"]), [g["_cats"].index(c) for c in p["_dl"]["full"]], p["_dl"]["pct"][3], int(p["_dl"]["linked"]), int(p["_dl"]["none"])] for p in g["products"]] for g in DATA["groups"]}
     why = {g["id"] + "|" + p["n"]: datenlage.why_prov(p["_dl"]) for g in DATA["groups"] for p in g["products"] if p["_prov"]}
     sub('function avail(){return true}', DATA_JS)
     # Alles, was der Build berechnet, kommt in die Daten: Datenlage je Gerät (dl, dw), Importpreise, Enddaten (ende)
@@ -185,8 +188,12 @@ def apply(app, DATA, css_v, honest, imports):
         if n["id"] in end: n["ende"] = end[n["id"]]
     for g in D["groups"]:
         g["dl"] = dl[g["id"]]
+        G = next(x for x in DATA["groups"] if x["id"] == g["id"])
+        g["med"] = G["_med"]  # mittlerer Punktwert für „Preis-Leistung“
+        g["uses"] = [[" · ".join(o["fuer"]), o["p"]["n"], " ".join(o["text"])] for o in G["_emp"]]  # berechnete Empfehlungen (tools/empfehlung.py)
         g["dw"] = {p["n"]: w for p in g["products"] if (w := why.get(g["id"] + "|" + p["n"]))}
-        for p in g["products"]:
+        for p, q in zip(g["products"], G["products"]):
+            if q["_full"] != p["n"]: p["vn"] = q["_full"]  # Name mit Marke, nur zum Anzeigen
             k = g["id"] + "|" + p["n"]
             p.update(imports.get(k, {}))
             if k in nxt: p["lin"]["next"]["ende"] = nxt[k]
@@ -222,11 +229,16 @@ def apply(app, DATA, css_v, honest, imports):
 
     # Gleiche Suche wie auf der Hauptseite (assets/suche.js), die alte bleibt als Reserve
     sub('function smartHits0(q){\n', 'let TKI=null;\nfunction smartHits0(q){\n'
-        '  if(window.TKSuche){const f=q.toLowerCase().split(/\\s+/).filter(w=>w&&!SSTOP.has(w)&&!/^\\d{3,5}(€)?$/.test(w)).join(" ");if(!f)return [];\n'
-        '    TKI=TKI||INDEX.map(x=>{const g=x.g,p=g.products[x.i];const R=SEALR[g.id]||(SEALR[g.id]=scoreAll(g,dispW(g),[]));return {...x,n:p.n,c:g.id,g0:g,g:g.title,b:p.s||"",s:R.tot[x.i]}});\n'
+        '  if(window.TKSuche){const f=q.trim();if(!f)return [];\n'
+        '    TKI=TKI||INDEX.map(x=>{const g=x.g,p=g.products[x.i];const R=SEALR[g.id]||(SEALR[g.id]=scoreAll(g,dispW(g),[]));return {...x,n:fullN(p),p:goneP(p)?null:priceOf(p),c:g.id,g0:g,g:g.title,b:p.s||"",s:R.tot[x.i]}});\n'
         '    const H=TKSuche(f,TKI);if(H.length)return H.map(x=>({g:x.g0,i:x.i,t:x.t,tk:1}))}\n')
     sub('function smartHits(q){', 'const SEALR={};\nfunction smartHits(q){')
     sub('L=H.slice().sort((a,b)=>tv(b)-tv(a)).filter(', 'L=(H[0].tk?H.slice():H.slice().sort((a,b)=>tv(b)-tv(a))).filter(')
+
+    # Gleiche Punktzahl, Namen und Farben wie auf den Seiten
+    def sub2(old, new): sub(old, new); return app
+    app = app_regeln.apply(app, sub2)
+    app = app_wege.apply(app, sub2)
 
     # Texte
     sub('Diese Seite setzt selbst keine Cookies, nutzt kein Tracking und keine Analyse-Dienste und lädt keine Schriften oder Skripte von Drittanbietern.',

@@ -4,10 +4,13 @@ Jeder Eintrag in LISTS und ADVISOR ist (alte Stelle, neue Stelle) in src/origina
 das abbricht, wenn eine Stelle nicht genau einmal vorkommt.
 """
 
+import app_regeln
+
 # Datenlage: Anteile Messwert/Test/Schätzung, vorläufig ja/nein, komplett geschätzte Kategorien. Berechnet in tools/datenlage.py
 DATA_JS = r"""const dlx=(g,i)=>(g.dl||[])[i]||[0,0,0,0,0,[],0,1];
-/* Test beim Gerät verlinkt? Nur dann darf es „Testsieger“ heißen */
+/* Test beim Gerät verlinkt? Nur dann heißen Einstufungen „Tests“ */
 const linkedT=(g,i)=>!!dlx(g,i)[7];
+""" + app_regeln.JS + r"""
 const prov=(g,i)=>!!dlx(g,i)[3];
 const estCat=(g,i,ci)=>dlx(g,i)[5].includes(ci);
 const dlHTML=(g,i)=>{const d=dlx(g,i);return `<span class="dlx">${d[4]?"Schätzanteil nicht genau erfasst":[[d[0],"Messwerte & Datenblatt"],[d[1],"Tests"],[d[6],"ohne verlinkten Test"],[d[2],"geschätzt"]].filter(x=>x[0]).map(x=>`<i${x[1]==="geschätzt"?' class="g"':""}>${x[0]} % ${x[1]}</i>`).join(" ")}</span>`};

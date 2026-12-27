@@ -10,7 +10,7 @@ var KW={handys:"handy smartphone telefon phone",tvs:"fernseher smart tv oled qle
   laptops:"laptop notebook ultrabook",creator:"laptop notebook","gaming-laptops":"laptop notebook gaming","budget-laptops":"laptop notebook günstig chromebook",minipcs:"mini pc computer rechner",
   "in-ear":"kopfhörer ohrhörer earbuds in ear bluetooth","over-ear":"kopfhörer over ear bluetooth","sport-hp":"kopfhörer sport open ear","studio-hp":"kopfhörer studio",iem:"kopfhörer in ear monitor",headsets:"kopfhörer headset gaming",
   watches:"smartwatch uhr sportuhr fitness tracker armband",rings:"smart ring","monitors-gaming":"monitor bildschirm display","monitors-office":"monitor bildschirm display",
-  chargers:"ladegerät netzteil charger ladestecker",cables:"kabel ladekabel usb c",powerbanks:"powerbank akku",wireless:"ladestation kabellos wireless charger magsafe qi",cases:"hülle case handyhülle schutzhülle",
+  chargers:"ladegerät netzteil charger ladestecker",cables:"kabel ladekabel usb c",powerbanks:"powerbank akku",wireless:"ladestation kabellos wireless charger magsafe qi",cases:"hülle case schutzhülle",
   ssds:"ssd festplatte speicher extern",powerstations:"powerstation stromspeicher",routers:"router wlan wifi fritzbox",printers:"drucker printer",webcams:"webcam kamera",printers3d:"3d drucker",
   cameras:"kamera systemkamera fotoapparat dslm",compacts:"kamera kompaktkamera digitalkamera",actioncams:"action cam kamera",seccams:"überwachungskamera sicherheitskamera kamera",drones:"drohne drone",
   beamer:"beamer projektor",streamers:"streaming stick tv box",consoles:"konsole spielekonsole handheld",mice:"maus mouse",keyboards:"tastatur keyboard",
@@ -20,7 +20,15 @@ var KW={handys:"handy smartphone telefon phone",tvs:"fernseher smart tv oled qle
 /* Wörter ohne eigene Bedeutung. Sie fallen nur weg, wenn danach noch etwas übrig ist. */
 var FILL={};("günstig günstige günstiges günstiger günstigen günstigste günstigstes günstigster billig billige billiges billiger billigste billigstes preiswert preiswerte preiswertes preiswerter gut gute gutes guter guten beste bestes bester besten top neu neue neues neuer neueste neuestes test tests testsieger vergleich rangliste empfehlung kaufen welche welches welcher "+
   "der die das ein eine einen einem einer und oder für mit unter bis um ab zu zum zur von im in euro eur preis preise").split(" ").forEach(function(w){FILL[norm(w)]=1});
-function strip(q){var w=q.replace(/\b(unter|bis|fur|um|ab|max|maximal) \d+( euro| eur)?\b/g," ").replace(/\b\d+ (euro|eur)\b/g," ").split(" ").filter(function(x){return x&&!FILL[x]});return w.length?w.join(" "):q}
+function strip(q){var w=q.split(" ").filter(function(x){return x&&!FILL[x]});return w.length?w.join(" "):q}
+/* Preisangaben aus der Eingabe lesen: „unter 300“, „bis 1.000 €“, „300 euro“, „ab 500“, „günstig“. Liefert den Rest der Eingabe (q) und lo, hi, cheap. */
+function price(s){var r={cheap:false},U="(?:\\s*(?:€|euro|eur)(?![a-zäöü]))",N="(\\d{1,3}(?:[. ]\\d{3})+|\\d{2,5})(?:,\\d+)?(?!\\s*(?:zoll|gb|tb|mah|wh|w|watt|kg|g|hz|mp|l|liter|cm|mm|m2|\"|\\d))";
+  function num(x){return +x.replace(/[. ]/g,"")}
+  s=" "+s.toLowerCase()+" ";
+  s=s.replace(new RegExp("\\s(?:unter|bis(?: zu)?|max\\.?|maximal|höchstens|hoechstens|weniger als|für|fuer|um|<)\\s*"+N+U+"?(?=\\s)","g"),function(_,n){r.hi=num(n);return " "});
+  s=s.replace(new RegExp("\\s(?:ab|über|ueber|mindestens|mehr als|>)\\s*"+N+U+"?(?=\\s)","g"),function(_,n){r.lo=num(n);return " "});
+  s=s.replace(new RegExp("\\s"+N+U+"(?=\\s)","g"),function(_,n){if(r.hi==null)r.hi=num(n);return " "});
+  r.cheap=/\s(günstig|guenstig|billig|preiswert)[a-z]*(?=\s)/.test(s);r.q=s;return r}
 /* Kurzformen und andere Namen einzelner Geräte */
 var SYN={ps5:"playstation 5",ps:"playstation",playstation5:"playstation 5",switch2:"switch 2",xsx:"xbox series x",xss:"xbox series s",mbp:"macbook pro",mba:"macbook air",fritzbox:"fritz box",airpod:"airpods",
   s26u:"s26 ultra",s25u:"s25 ultra",glotze:"fernseher",iwatch:"apple watch",applewatch:"apple watch"};
@@ -67,7 +75,19 @@ function catScore(ws,c,fuzzy){var lo=3,pos=0;for(var i=0;i<ws.length;i++){var w=
 function catHits(ws,L,fuzzy){var H=cats(L).map(function(c){return catScore(ws,c,fuzzy)}).filter(Boolean),m=Math.max.apply(null,H.map(function(h){return Math.min(h.b,2)}).concat(0));
   return H.filter(function(h){return Math.min(h.b,2)===m}).sort(function(a,b){return b.b-a.b||a.p-b.p||a.c.o-b.c.o})}
 function find(q,L){var ws=q.split(" ");var r=run(ws,q,L,false);return r.length?r:run(ws,q,L,true)}
-window.TKSuche=function(q0,L,withCats){q0=norm(q0);if(!q0)return [];var q=strip(q0),ws=q.split(" "),R=find(q,L);
+/* Mit Preisangabe zählen nur lieferbare Geräte mit passendem Preis (Feld p). „günstig“ heißt: im unteren Drittel der Preise ihrer Rangliste. */
+window.TKSuche=function(q0,L,withCats){var P=price(q0),lim=P.hi!=null||P.lo!=null||P.cheap;if(!lim||!L.length||!("p" in L[0]))return search(q0,L,withCats);
+  var third={};if(P.cheap){L.forEach(function(x){if(x.p&&!x.x)(third[x.c]=third[x.c]||[]).push(x.p)});for(var c in third){third[c].sort(function(a,b){return a-b});third[c]=third[c][Math.floor((third[c].length-1)/3)]}}
+  function ok(x){return x.p&&!x.x&&(P.hi==null||x.p<=P.hi)&&(P.lo==null||x.p>=P.lo)&&(!P.cheap||x.p<=third[x.c])}
+  var M=L.filter(ok),q=norm(P.q),only=!q||q.split(" ").every(function(w){return FILL[w]});
+  if(only)return M.sort(function(a,b){return (b.r?1:0)-(a.r?1:0)||b.s-a.s});
+  var R=search(P.q,L,withCats),C=R.filter(function(x){return x.cat}),strong=C.filter(function(x){return x.b>1});
+  var D=R.filter(function(x){return !x.cat&&ok(x)&&(!strong.length||strong.some(function(c){return c.c===x.c}))});
+  /* „billiges iPhone“: keins liegt im unteren Drittel, dann das günstigste zuerst */
+  if(P.cheap&&!D.length&&!strong.length)return R.filter(function(x){return !x.cat&&x.p&&!x.x&&(P.hi==null||x.p<=P.hi)&&(P.lo==null||x.p>=P.lo)}).sort(function(a,b){return a.p-b.p});
+  return C.map(function(c){var n=M.filter(function(x){return x.c===c.c}).length;if(!n)return null;var o={},k;for(k in c)o[k]=c[k];o.k=n;
+    var hi=P.hi!=null?P.hi:P.cheap?third[c.c]:null;if(hi!=null){hi=Math.ceil(hi);o.n+=" bis "+hi.toLocaleString("de-DE")+" €";o.u+="?bis="+hi}return o}).filter(Boolean).concat(D)};
+function search(q0,L,withCats){q0=norm(q0);if(!q0)return [];var q=strip(q0),ws=q.split(" "),R=find(q,L);
   if(!withCats||!L.length||!L[0].u)return R;
   var H=catHits(q0.split(" "),L,false).filter(function(h){return h.b>1});catHits(ws,L,false).forEach(function(h){if(!H.some(function(x){return x.c===h.c}))H.push(h)});
   if(!H.length&&!R.length)H=catHits(ws,L,true);
@@ -76,7 +96,7 @@ window.TKSuche=function(q0,L,withCats){q0=norm(q0);if(!q0)return [];var q=strip(
   /* Nur ein Wortanfang, und es gibt Geräte mit diesem Namen: Geräte zuerst */
   if(H[0].b<2&&R.length&&ws.every(function(w){return prep(R[0]).nw.some(function(t){return t.indexOf(w)===0})}))return R;
   /* Geräte dieser Ranglisten in der Reihenfolge der Ranglisten, feste Plätze zuerst */
-  var top=H.slice(0,3).map(function(h){return h.c}),ids=top.map(function(c){return c.c}),dev=R.filter(function(x){return ids.indexOf(x.c)<0});
+  var top=H.slice(0,3).map(function(h){h.c.b=h.b;return h.c}),ids=top.map(function(c){return c.c}),dev=R.filter(function(x){return ids.indexOf(x.c)<0});
   var own=L.filter(function(x){return ids.indexOf(x.c)>=0}).sort(function(a,b){return ids.indexOf(a.c)-ids.indexOf(b.c)||(a.r||1e6)-(b.r||1e6)||b.s-a.s});
   return top.concat(own,dev)}
 })();
