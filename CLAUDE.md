@@ -21,7 +21,7 @@
 
 - Eigene Regeldateien liegen in `src/` und werden vom Pflegelauf nie ersetzt: `regeln.json`, `fazit.json`, `vergleiche.json`, `startseite.json`, `preisquellen.json`. Ersetzt werden nur `original.html` und `data.json`.
 - Fazit je Gerät (`tools/fazit.py`): entsteht nur aus belegten Unterpunkten. Neue Rangliste oder neuer Unterpunkt: in `src/fazit.json` einen Zweck ohne „und“ eintragen („Porträts mit Zoom“), sonst bricht der Build ab. Nie Texte je Gerät von Hand.
-- Vergleiche: gefragte Paare in `src/vergleiche.json`, dazu höchstens 3 automatische je Liste. `noindex_rest` nur mit Bens OK ändern.
+- Vergleiche: gefragte Paare in `src/vergleiche.json`, dazu höchstens 3 automatische je Liste. `noindex_rest` ist seit 27.12.2026 mit Bens OK an: nicht verlinkte Vergleiche bleiben erreichbar, stehen aber nicht bei Google und in der Sitemap.
 - Startseite: „Gerade gefragt“ und Einstiege in `src/startseite.json`. Das genannte beste Gerät rechnet der Build aus.
 - Preisquelle neben dem Preis: Link aus `src/preisquellen.json` (billiger.de, Schlüssel „Liste|Gerätename“) oder `de.u` (testberichte.de). Nur die Seite genau dieses Geräts eintragen, sonst weglassen.
 - Begriffe (`tools/begriffe.py`): „Punkte“ für alles, die Schulnote steht nur einmal klein auf der Geräteseite. Bereich (Handys), Rangliste (Smartphones), Kriterium (Kamera). Zahl und Einheit bekommen dort das geschützte Leerzeichen.

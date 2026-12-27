@@ -1,7 +1,7 @@
 {
  "hinweis": "gefragt: Paare, nach denen oft gesucht wird (Liste, Gerät A, Gerät B, Namen wie in data.json). auto: so viele Paare je Rangliste aus den Top 5. noindex_rest: true setzt die übrigen Top-5-Paare auf noindex und nimmt sie aus der Sitemap. Erst nach Bens OK einschalten.",
  "auto": 3,
- "noindex_rest": false,
+ "noindex_rest": true,
  "gefragt": [
   ["handys", "iPhone 18 Pro", "Samsung Galaxy S26 Ultra"],
   ["handys", "iPhone 17", "iPhone 18 Pro"],
