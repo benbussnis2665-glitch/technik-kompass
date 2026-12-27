@@ -725,14 +725,14 @@ def build_product(g, p):
     save = f'<span class="save">{round((1 - mp / uv) * 100)} % unter UVP</span>' if uv and mp and mp < uv * 0.97 else ""
     score = (f'<div class="tiebox"><b>{datenlage.NONE_T}</b><span>Sobald Messwerte oder Tests da sind, bekommt das Gerät Punkte und einen Platz.</span></div>' if dl["none"] else
              f'<div class="scorebox"><div class="ring t{tier(v, p)}" style="--p:{v:.1f}"><div><b class="num">{pkt(v)}</b><span>von 100</span></div></div>'
-             f'<p>{f"<b>{PROV}</b>" if p["_prov"] else f"<b>{rank_text(g, p, True)}</b>{est(p)}"} {"ohne festen Platz · " if p["_prov"] else ""}{e(t)}{"" if p["_prov"] else f"<small class=nt> · Schulnote {ng} ({nl})</small>"} {shares(p)}<a href="#wertung">So setzt sich die Wertung zusammen</a></p></div>')
+             f'<p>{f"<b>{PROV}</b>" if p["_prov"] else f"<b>{rank_text(g, p, True)}</b>{est(p)}"} {"ohne festen Platz · " if p["_prov"] else "· " if p["_est"] else ""}{e(t)}{"" if p["_prov"] else f"<small class=nt> · Schulnote {ng} ({nl})</small>"} {shares(p)}<a href="#wertung">So setzt sich die Wertung zusammen</a></p></div>')
     is3d = (vis(g, p) or {}).get("kind") == "3d"
     stage = (f'<div class="stage"><span class="rk">{medal(p["_rank"])}{rank_text(g, p) if p["_prov"] else rank_text(g, p) + f' von {len(g["_firm"])}'}</span>{spinner(g, p)}'
              + (f'<span class="hint">{DRAG} Ziehen zum Drehen</span>' if is3d else "") + '</div>')
     chart = price_chart(p)
     jump = '<a href="#wertung">Wertung</a>' + ('<a href="#tests">Tests</a>' if tests else '') + ('<a href="#daten">Daten</a>' if spec else '') + '<a href="#alternativen">Alternativen</a>'
     body = f"""<div class="wrap"><section class="pd">{stage}
-<div class="pinfo"><div class="pi-h"><p class="kicker">{e(t)}</p><h1>{e(h1)}</h1><p class="sub">{e(p.get('s',''))}{(' · ' + str(p['y'])) if p.get('y') else ''}</p></div>
+<div class="pinfo"><div class="pi-h"><p class="kicker">{e(t)}</p><h1>{e(h1)}</h1><p class="sub">{e(p.get('s',''))}{(' · ' + str(p['y'])) if p.get('y') else ''}{' · ' + (GONE if is_gone(p) else 'ca. ' + eur(p['mp'])) if is_gone(p) or p.get('mp') else ''}</p></div>
 <div class="pi-s">{score}</div>{fazit_html(g, p)}{twin_html(g, p)}
 <div class="buybox"><div class="pr">{f'<b>{GONE}</b>' if is_gone(p) else f'<b class="num">{eur(mp)}</b>'}{f'<span class="uv">zuletzt ca. {eur(mp)}</span>' if is_gone(p) and mp else f'<s class="num">UVP {eur(uv)}</s>' if uv and mp and mp < uv else f'<span class="uv">UVP {eur(uv)}</span>' if mp and datenlage.over_uvp(p) else ''}{"" if is_gone(p) else save + price_marks(p) + price_old(p) + price_src(g, p)}</div>
 {f'<p class="src">Varianten: {e(var)}</p>' if var else ''}{big}{buy_buttons(p)}<p class="src">{e(pn)}</p></div>{test_wins(g, p)}{lead_box}</div></section></div>

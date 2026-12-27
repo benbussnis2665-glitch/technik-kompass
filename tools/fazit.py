@@ -70,7 +70,7 @@ def build(g, p, eur, euro):
     good = lambda r: (0.5 * r["q"] + 0.5 * r["qp"]) * (0.6 + r["w"])
     gl = next((L for lo, a, b in ((8, .6, .75), (7, .5, .65), (6.5, .4, .55)) if (L := [r for r in U if r["v"] >= lo and (r["q"] >= a or r["qp"] >= b)])), [])
     gl = take(sorted(gl, key=lambda r: -good(r)), 3, 1 if len({r["at"][0] for r in gl}) >= 3 else 2)
-    bl = [r for r in U if r not in gl and (r["v"] < 6.5 or r["q"] <= .25 and r["v"] < 8.6)]
+    bl = [r for r in U if r not in gl and r["q"] < .5 and (r["v"] < 6.5 or r["q"] <= .25 and r["v"] < 8.6)]
     bl = take(sorted(bl, key=lambda r: (r["q"] - .5) * r["w"] + (r["v"] - 8) * .02), 2, 1)
     gut = [F["use"][r["at"]] for r in gl]; nicht = [F["use"][r["at"]] for r in bl]
     upd = (p.get("fx") or {}).get("upd") if g["id"] == "handys" else None
@@ -86,16 +86,17 @@ def build(g, p, eur, euro):
         r = min((r for r in U if r not in gl), key=lambda r: (r["q"], r["v"]), default=None)
         if r: nicht = [F["use"][r["at"]]]
 
-    pl = take(sorted((r for r in R if r["q"] >= .5 or r["v"] >= 8), key=lambda r: -(r["q"] - .3) * r["w"]), 3, 1)
-    if len(pl) < 3: pl += [r for r in sorted(R, key=lambda r: -r["v"]) if r not in pl][:3 - len(pl)]
-    mi = take(sorted((r for r in R if r not in pl and r["q"] < .42), key=lambda r: (r["q"] - .7) * r["w"]), 2, 1)
+    no = {F["use"].get(r["at"]) for r in R} & set(nicht); ja = {F["use"].get(r["at"]) for r in R} & set(gut)
+    pl = take(sorted((r for r in R if (r["q"] >= .5 or r["v"] >= 8) and F["use"].get(r["at"]) not in no), key=lambda r: -(r["q"] - .3) * r["w"]), 3, 1)
+    if len(pl) < 3: pl += [r for r in sorted(R, key=lambda r: -r["v"]) if r not in pl and F["use"].get(r["at"]) not in no][:3 - len(pl)]
+    mi = take(sorted((r for r in R if r not in pl and r["q"] < .42 and F["use"].get(r["at"]) not in ja), key=lambda r: (r["q"] - .7) * r["w"]), 2, 1)
     def besser(q): return f"besser als {min(99, round(q * 100))} % der Liste" if q >= .5 else ""
     def schwach(q): return f"schwächer als {min(99, round((1 - q) * 100))} % der Liste" if q < .5 else ""
     plus = [(_fact(p, r["at"], r["n"]), besser(r["q"])) for r in pl]
     minus = [(_fact(p, r["at"], r["n"]), schwach(r["q"])) for r in mi]
     if len(minus) < 2 and pq is not None and pq >= .5: minus.append((f"Preis: ca. {eur(mp)}", f"teurer als {min(99, round(pq * 100))} % der Liste"))
     if len(minus) < 2:
-        r = min((r for r in R if r not in pl and r not in mi), key=lambda r: r["v"], default=None)
+        r = min((r for r in R if r not in pl and r not in mi and F["use"].get(r["at"]) not in ja), key=lambda r: r["v"], default=None)
         if r: minus.append((_fact(p, r["at"], r["n"]), "niedrigster Unterpunkt"))
 
     firm = [q for q in g["_firm"] if not veraltet.is_gone(q)]
@@ -104,13 +105,16 @@ def build(g, p, eur, euro):
 
     # Satz 1: Einordnung in der Liste, stärkste und schwächste Kategorien
     pos = sum(q["_x"] > p["_x"] for q in F["P"]) / len(F["P"])
+    # „am stärksten bei Akku“ und „nicht gut für lange Tage ohne Steckdose“ dürfen nie zusammen stehen, umgekehrt genauso
+    bad, fine = {F["cats"][r["at"][0]] for r in bl}, {F["cats"][r["at"][0]] for r in gl}
     ca = [(sum(r["q"] * r["w"] ** 2 for r in R if r["at"][0] == ci) / sum(r["w"] ** 2 for r in R if r["at"][0] == ci), c)
           for ci, c in enumerate(F["cats"]) if any(r["at"][0] == ci for r in R)]
     ca.sort(reverse=True)
     top = p["_rank"] and p["_rank"] <= max(3, round(len(g["_firm"]) * .05))
     wo = "ist eines der besten Geräte der Liste" if top else "steht im oberen Drittel der Liste" if pos < 1 / 3 else "steht im Mittelfeld der Liste" if pos < 2 / 3 else "steht im unteren Drittel der Liste"
     if p["_prov"]: wo = wo.replace("steht", "steht vorläufig").replace("ist eines", "ist vorläufig eines")
-    st = [c for q, c in ca[:2] if q >= .5]; sw_ = ca[-1][1] if len(ca) > 2 and ca[-1][0] < .6 else None
+    st = [c for q, c in ca if q >= .5 and c not in bad][:2]
+    sw_ = next((c for q, c in reversed(ca) if q < .6 and c not in fine and c not in st), None) if len(ca) > 2 else None
     s1 = f"{p['_full']} {wo}" + (f", am stärksten bei {und(st)}" if st and pos < 2 / 3 or st and not sw_ else "") + (f", am schwächsten bei {sw_}" if sw_ else "") + "."
     # Satz 2: Lohnt sich der Preis?
     pf = [q for q in (peers or []) if not q["_prov"]]
@@ -126,7 +130,7 @@ def build(g, p, eur, euro):
     elif bp and bp["_x"] - p["_x"] >= 3:
         s2 = f"Fürs gleiche Geld oder weniger schneidet {bp['_full']} besser ab."
     elif alt and pq is not None and pq >= .5: s2 = f"Mit {alt['_full']} sparst du ca. {eur(euro(mp) - euro(alt['mp']))}, verlierst aber {_pts(p, alt)}." if _d(p, alt) > 0 else f"{alt['_full']} ist günstiger und hat genauso viele Punkte."
-    elif pq is not None: s2 = f"Mit ca. {eur(mp)} ist es günstiger als {round((1 - pq) * 100)} % der Liste." if pq < .5 else f"Der Preis von ca. {eur(mp)} ist für die gebotene Leistung angemessen."
+    elif pq is not None: s2 = f"Mit ca. {eur(mp)} ist es das günstigste Gerät der Liste." if mp == prices[0] else f"Mit ca. {eur(mp)} ist es günstiger als {min(99, round((1 - pq) * 100))} % der Liste." if pq < .5 else f"Der Preis von ca. {eur(mp)} ist für die gebotene Leistung angemessen."
     elif mp: s2 = f"Es kostet ca. {eur(mp)}."
     else: s2 = "Für dieses Gerät fehlt noch ein Preis."
     return {"s": [s1, s2], "gut": gut, "nicht": nicht, "plus": plus, "minus": minus[:2], "alt": alt, "tests": tests_line(g, p)}
