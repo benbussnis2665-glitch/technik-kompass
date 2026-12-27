@@ -6,6 +6,7 @@ Zwei Wege: Der Berater startet ohne Gerätedaten und lädt nur den gewählten Be
 z. B. Ranglisten, Suche oder Merkliste, lädt vorher den Rest (needAll). Links wie /app/#handys laden sofort alles.
 """
 import hashlib, json, os
+import begriffe
 
 FULL_FN = r"""
 /* ---------- Daten nachladen (tools/app_lazy.py) ---------- */
@@ -109,6 +110,10 @@ def write(app, out):
     p3d = js[i:j]
     js = js[:i] + "\nfunction load3d(){if(TKB.p3d){eval(TKB.p3d);TKB.p3d=null}}\nload3d();\n" + js[j:]
 
+    # Preise wie auf der Website: ab 20 € volle Euro, darunter mit Cent
+    sub('const eur=x=>x==null?"–":Number(x).toLocaleString("de-DE",{maximumFractionDigits:0})+" €";',
+        'const eur=x=>{if(x==null)return "–";const v=Number(x),k=Math.abs(v)<20&&Math.abs(v-Math.round(v))>=.005?2:0;return v.toLocaleString("de-DE",{minimumFractionDigits:k,maximumFractionDigits:k})+"\u00a0€"};')
+    js = begriffe.app(js)
     files = {"app.js": js, "3d.js": p3d}
     adv = {x["sect"]: x for x in D["advisors"]}
     for s in D["sections"]:

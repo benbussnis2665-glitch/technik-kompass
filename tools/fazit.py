@@ -44,7 +44,7 @@ def _fact(p, at, name):
         u = str(s["u"]); return re.sub(r"\s+", " ", f"{name}: {empfehlung._de(s['m'])}{'' if u[0] == '-' else ' '}{u}")
     return f"{name}: {_num(s['v'])} von 10"
 
-def build(g, p, eur):
+def build(g, p, eur, euro):
     """dict mit s (Sätze), gut, nicht, plus, minus, alt oder None ohne Wertung."""
     if p["_dl"]["none"]: return None
     F = g["_fz"]; i = p["_i"]; peers = _peers(g, p); pid = {q["_i"] for q in peers} if peers else set()
@@ -120,12 +120,12 @@ def build(g, p, eur):
         b = max((q for q in firm if q is not p and p.get("mp") and q.get("mp") and q["mp"] <= p["mp"] * 1.1), key=lambda q: q["_x"], default=None) or (max((q for q in firm if q is not p), key=lambda q: q["_x"], default=None))
         s2 = "Es ist nicht mehr regulär im Handel" + (f", eine gute lieferbare Wahl ist {b['_full']}." if b else ".")
     elif alt and alt["_x"] >= p["_x"] - 1 and not p["_prov"]:
-        s2 = f"{alt['_full']} hat {'mehr' if (d := _d(alt, p)) > 0 else 'gleich viele' if d == 0 else 'fast gleich viele'} Punkte und kostet ca. {eur(mp - alt['mp'])} weniger."
+        s2 = f"{alt['_full']} hat {'mehr' if (d := _d(alt, p)) > 0 else 'gleich viele' if d == 0 else 'fast gleich viele'} Punkte und kostet ca. {eur(euro(mp) - euro(alt['mp']))} weniger."
     elif pf and not p["_prov"] and rp <= max(1, round(len(pf) * .15)):
         s2 = f"Für ca. {eur(mp)} bekommst du " + ("nichts Besseres" if rp == 1 else "kaum etwas Besseres") + f": Platz {rp} von {len(pf)} in dieser Preisklasse."
     elif bp and bp["_x"] - p["_x"] >= 3:
         s2 = f"Fürs gleiche Geld oder weniger schneidet {bp['_full']} besser ab."
-    elif alt and pq is not None and pq >= .5: s2 = f"Mit {alt['_full']} sparst du ca. {eur(mp - alt['mp'])}, verlierst aber {_pts(p, alt)}." if _d(p, alt) > 0 else f"{alt['_full']} ist günstiger und hat genauso viele Punkte."
+    elif alt and pq is not None and pq >= .5: s2 = f"Mit {alt['_full']} sparst du ca. {eur(euro(mp) - euro(alt['mp']))}, verlierst aber {_pts(p, alt)}." if _d(p, alt) > 0 else f"{alt['_full']} ist günstiger und hat genauso viele Punkte."
     elif pq is not None: s2 = f"Mit ca. {eur(mp)} ist es günstiger als {round((1 - pq) * 100)} % der Liste." if pq < .5 else f"Der Preis von ca. {eur(mp)} ist für die gebotene Leistung angemessen."
     elif mp: s2 = f"Es kostet ca. {eur(mp)}."
     else: s2 = "Für dieses Gerät fehlt noch ein Preis."
@@ -150,7 +150,7 @@ def tests_line(g, p):
     return (f"Viele Tests sehen es weiter vorn (Schnitt umgerechnet {round(a)} von 100). In unserer Rangliste fehlen Punkte vor allem bei "
             + und([f"{g['_cats'][c]} ({_num(p['_ca'][c])}, Platz 1 hat {_num(b['_ca'][c])})" for c in lost]) + ".")
 
-def vs(g, a, b, eur):
+def vs(g, a, b, eur, euro):
     """„Kurz gesagt“ eines Vergleichs: [Nimm A, wenn …, Nimm B, wenn …, Aufpreis]. Nur aus belegten Unterpunkten."""
     F = g["_fz"]; D = []
     for at, t in F["use"].items():
@@ -169,7 +169,7 @@ def vs(g, a, b, eur):
     if ua and ub and ua - ub >= 2 and len(A) < 3: A.append("viele Jahre mit Updates")
     if ua and ub and ub - ua >= 2 and len(B) < 3: B.append("viele Jahre mit Updates")
     pa, pb = ((q.get("mp") if not veraltet.is_gone(q) else None) for q in (a, b))
-    d = (pa - pb) if pa and pb else 0
+    d = euro(pa) - euro(pb) if pa and pb else 0
     big = pa and pb and abs(d) >= max(5, .03 * min(pa, pb))
     out = []
     for p, L, cheap in ((a, A, big and d < 0), (b, B, big and d > 0)):

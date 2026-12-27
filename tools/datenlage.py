@@ -107,10 +107,12 @@ def rate(g, calc, i):
             "none": M + T + U < 1e-6,  # alles geschätzt: keine Punktzahl
             "prov": S + U > MAX_EST + 1e-6 or bool(provcat)}
 
+def und(L): return L[0] if len(L) == 1 else ", ".join(L[:-1]) + " und " + L[-1]
+
 def why_prov(d):
     """Begründung für „Vorläufige Wertung“ in einem Satz."""
     if d["none"]: return NONE_T
-    a = [f'{" und ".join(d["provcat"])} {"sind" if len(d["provcat"]) > 1 or " & " in d["provcat"][0] else "ist"} komplett geschätzt'] if d["provcat"] else []
+    a = [f'{und(d["provcat"])} {"sind" if len(d["provcat"]) > 1 or " & " in d["provcat"][0] else "ist"} komplett geschätzt'] if d["provcat"] else []
     if d["s"] + d["u"] > MAX_EST + 1e-6:
         what = "geschätzt" if d["u"] < 1e-6 else "Einstufungen ohne verlinkten Test" if d["s"] < 1e-6 else "geschätzt oder ohne verlinkten Test"
         a.append(f'{d["pct"][2] + d["pct"][3]} % der Wertung sind {what}')

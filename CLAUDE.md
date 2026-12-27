@@ -17,6 +17,18 @@
 - `src/calc.json` entsteht mit `tools/scores.js` und wird immer mitcommittet.
 - Meldet der Build „app_shell.py: Stelle … gefunden“, hat sich `src/original.html` an dieser Stelle geändert: Suchtext in `tools/app_shell.py` anpassen, nicht die Prüfung entfernen.
 
+## Regeln vom 26.12.2026 (Umbau in 5 Etappen)
+
+- Eigene Regeldateien liegen in `src/` und werden vom Pflegelauf nie ersetzt: `regeln.json`, `fazit.json`, `vergleiche.json`, `startseite.json`, `preisquellen.json`. Ersetzt werden nur `original.html` und `data.json`.
+- Fazit je Gerät (`tools/fazit.py`): entsteht nur aus belegten Unterpunkten. Neue Rangliste oder neuer Unterpunkt: in `src/fazit.json` einen Zweck ohne „und“ eintragen („Porträts mit Zoom“), sonst bricht der Build ab. Nie Texte je Gerät von Hand.
+- Vergleiche: gefragte Paare in `src/vergleiche.json`, dazu höchstens 3 automatische je Liste. `noindex_rest` nur mit Bens OK ändern.
+- Startseite: „Gerade gefragt“ und Einstiege in `src/startseite.json`. Das genannte beste Gerät rechnet der Build aus.
+- Preisquelle neben dem Preis: Link aus `src/preisquellen.json` (billiger.de, Schlüssel „Liste|Gerätename“) oder `de.u` (testberichte.de). Nur die Seite genau dieses Geräts eintragen, sonst weglassen.
+- Begriffe (`tools/begriffe.py`): „Punkte“ für alles, die Schulnote steht nur einmal klein auf der Geräteseite. Bereich (Handys), Rangliste (Smartphones), Kriterium (Kamera). Zahl und Einheit bekommen dort das geschützte Leerzeichen.
+- Preise ab 20 € immer als volle Euro über `eur()`. Unterschiede mit `euro()` aus den angezeigten Beträgen rechnen. Unter 1 € oder 1 % heißt eine Preisänderung „unverändert“.
+- Neue Marke mit ungewöhnlichem ersten Wort im Namen: in `tools/marken.py` eintragen.
+- Menü und Wege im Berater: `tools/app_wege.py`.
+
 ## Veraltetes (jeder Pflegelauf, zuerst)
 
 - `python3 tools/veraltet.py` zeigt vergangene Termine und Preise älter als 30 Tage (`--alle`: auch unter den Top 10).

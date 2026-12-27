@@ -6,6 +6,7 @@ sie kommen auf der Seite aus dem Preisfeld. Eine bewusste Abweichung (geraet) is
 """
 import re, statistics
 import veraltet
+from datenlage import und
 
 def _num(v): return f"{v:.1f}".replace(".", ",")
 def _de(v):
@@ -83,8 +84,8 @@ def pick(g, r, pl):
     avg = lambda q: None if any(_val(q, a) is None for a in at) else round(sum(_val(q, a) for a in at) / len(at), 4)
     p = max(C, key=lambda p: (avg(p), p["_x"]))
     vals = [_num(_val(p, a)) for a in at]
-    if len(at) == 1: return p, f"{names[0]}: {vals[0]} von 10, beste Teilnote {wo}{lim(p, avg)}."
-    return p, " und ".join(f"{n} {v}" for n, v in zip(names, vals)) + f" von 10, zusammen der beste Wert {wo}{lim(p, avg)}."
+    if len(at) == 1: return p, f"{names[0]}: {vals[0]} von 10, bester Wert {wo}{lim(p, avg)}."
+    return p, und([f"{n} {v}" for n, v in zip(names, vals)]) + f" von 10, zusammen der beste Wert {wo}{lim(p, avg)}."
 
 def build(g, rules, pl):
     """Empfehlungen einer Liste: [{fuer, p, text, abw}]. Gewinnt ein Gerät mehrfach, stehen die Punkte zusammen."""

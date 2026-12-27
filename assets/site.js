@@ -131,7 +131,7 @@ $$("[data-rank]").forEach(function(wrap){
       if(divw&&by==="value"&&"weak" in r.dataset){if(!wk)F.appendChild(divw);if(ok&&!r.classList.contains("fold"))wk++}F.appendChild(r)});
     if(divw){divw.hidden=!wk;if(!wk)F.appendChild(divw)}
     if(div){div.hidden=!pv;if(by!=="score")F.appendChild(div)}list.appendChild(F);
-    if(note){note.hidden=!pvn;$("span",note).textContent=(pvn===1?"1 vorläufige Wertung ":pvn+" vorläufige Wertungen ")+(firm?"ausgeblendet.":"eingeblendet.");$("button",note).textContent=firm?"Anzeigen":"Ausblenden"}
+    if(note){note.hidden=!pvn;$("span",note).textContent=(pvn===1?"1 Gerät mit vorläufigen Punkten ":pvn+" Geräte mit vorläufigen Punkten ")+(firm?"ausgeblendet.":"eingeblendet.");$("button",note).textContent=firm?"Anzeigen":"Ausblenden"}
     var em=$(".empty",wrap);if(em)em.hidden=vis>0;if(cnt)cnt.textContent=vis+" von "+rows.length;
     more.hidden=vis<=N;more.textContent=open?"Weniger anzeigen":"Alle "+vis+" anzeigen";more.setAttribute("aria-expanded",open);
     /* Zeilen gleiten an ihren neuen Platz. Nur was im Bild ist, wird bewegt. */

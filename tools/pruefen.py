@@ -89,6 +89,20 @@ def check_proof(B, pages, dist):
             if o["p"]["_prov"] or B.is_gone(o["p"]): err.append(f"{g['id']}: Empfehlung {o['p']['_full']} ist nicht lieferbar oder nur vorläufig bewertet")
     return err
 
+def check_form(pages, dist):
+    """Jede Seite: genau eine H1, eigener Titel, kein leerer Tabellenkopf, einheitliche Begriffe."""
+    err, titles = [], {}
+    for path, h in pages.items():
+        r = os.path.relpath(path, dist)
+        t = re.search(r"<title>([^<]*)", h)[1]
+        if t in titles: err.append(f"gleicher Titel „{html.unescape(t)}“: {titles[t]} und {r}")
+        titles[t] = r
+        if len(re.findall(r"<h1[ >]", h)) != 1: err.append(f"nicht genau eine H1: {r}")
+        if re.search(r"<th[^>]*>\s*</th>", h): err.append(f"leerer Tabellenkopf: {r}")
+        x = re.search(r"Vorläufige Wertung|feste Wertung|Teilnote|Coming Soon", text_of(h))
+        if x: err.append(f"alter Begriff „{x[0]}“ (tools/begriffe.py): {r}")
+    return err
+
 def run(B, dist):
     pages = {}
     for d, _, fs in os.walk(dist):
@@ -96,7 +110,8 @@ def run(B, dist):
         for f in fs:
             if f.endswith(".html"): pages[os.path.join(d, f)] = open(os.path.join(d, f), encoding="utf-8").read()
     res = [("tote interne Links", check_links(pages, dist)), ("verschiedene Punkte in Suche, Rangliste und Geräteseite", check_points(B, pages, dist)),
-           ("Widerspruch zwischen Datenblatt und Rechenweg", check_sheet(B)), ("fester Platz oder „Testsieger“ ohne Beleg", check_proof(B, pages, dist))]
+           ("Widerspruch zwischen Datenblatt und Rechenweg", check_sheet(B)), ("fester Platz oder „Testsieger“ ohne Beleg", check_proof(B, pages, dist)),
+           ("doppelter Titel, fehlende H1, leerer Tabellenkopf oder alter Begriff", check_form(pages, dist))]
     print(f"Prüfung über {len(pages)} Seiten:")
     for n, L in res:
         L = list(dict.fromkeys(L))
