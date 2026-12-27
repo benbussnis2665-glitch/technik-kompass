@@ -195,7 +195,7 @@
  },
  "chargers": {
   "Leistung/Laptop-tauglich": "Laptops",
-  "Leistung/Gesamtleistung": "viele Geräte mit voller Leistung",
+  "Leistung/Gesamtleistung": "volle Leistung an allen Anschlüssen",
   "Kompatibilität/Schnellladen Handys": "schnelles Laden vieler Handys",
   "Größe & Mobilität": "Reisen",
   "Effizienz & Temperatur": "Dauerbetrieb",
@@ -246,9 +246,9 @@
  },
  "printers": {
   "Druckqualität/Fotos": "Fotodruck",
-  "Folgekosten": "viele Seiten im Monat",
+  "Folgekosten": "niedrige Druckkosten",
   "Tempo & Papier/Tempo S/W": "schnellen Textdruck",
-  "Tempo & Papier/Papierfach": "große Druckmengen",
+  "Tempo & Papier/Papierfach": "seltenes Nachlegen von Papier",
   "Funktionen/Scannen, Kopieren, Fax": "Scannen",
   "Funktionen/Anschlüsse & Duplex": "beidseitigen Druck"
  },
@@ -334,7 +334,7 @@
   "Tempo & Bedienung": "flotte Bedienung",
   "Apps & Dienste/App-Auswahl": "viele Streamingdienste",
   "Apps & Dienste/Wenig Werbung & Bindung": "Startbildschirme ohne viel Werbung",
-  "Anschlüsse & Speicher/Speicher": "viele Apps",
+  "Anschlüsse & Speicher/Speicher": "viel Speicher für eigene Apps",
   "Anschlüsse & Speicher/Anschlüsse": "Anschluss per Netzwerkkabel"
  },
  "consoles": {
@@ -343,13 +343,13 @@
   "Spiele-Angebot/Exklusivspiele": "bekannte Exklusivspiele",
   "Spiele-Angebot/Spieleauswahl/Abo": "große Spieleauswahl",
   "Mobilität/Unterwegs spielen": "Spielen unterwegs",
-  "Mobilität/TV und mobil": "Spielen am Fernseher",
+  "Mobilität/TV und mobil": "den Wechsel vom Fernseher in die Hand",
   "Ausstattung/Speicherplatz": "viele Spiele gleichzeitig",
   "Laufende Kosten": "günstige Spiele auf Dauer"
  },
  "mice": {
   "Spielen/Abtastrate": "E-Sport",
-  "Gewicht": "schnelle Bewegungen in Shootern",
+  "Gewicht": "leichtes Führen über Stunden",
   "Akku/Laufzeit": "wochenlanges Spielen ohne Laden",
   "Akku/Laden & Verbinden": "Wechsel zwischen mehreren Rechnern",
   "Tasten & Extras": "Rollenspiele mit vielen Tasten"
@@ -364,19 +364,19 @@
  "headsets": {
   "Klang/Klang & Ortung": "genaue Ortung in Shootern",
   "Mikrofon": "Teamchat",
-  "Tragekomfort/Gewicht": "lange Abende",
+  "Tragekomfort/Gewicht": "wenig Gewicht auf dem Kopf",
   "Tragekomfort/Sitz & Polster": "bequemes Tragen",
   "Akku": "viele Tage ohne Laden",
   "Anschlüsse": "viele verschiedene Geräte"
  },
  "soundbars": {
   "Klang/Film & Raumklang": "Filme mit Raumklang",
-  "Klang/Musik": "Musik",
+  "Klang/Musik": "reines Musikhören",
   "Bass/Bass ohne Subwoofer": "kräftigen Bass",
   "Bass/Erweiterbar": "späteren Ausbau",
   "Sprache": "klare Dialoge",
   "Anschlüsse & Streaming/Anschlüsse": "viele Zuspieler",
-  "Anschlüsse & Streaming/Streaming": "Musik per WLAN",
+  "Anschlüsse & Streaming/Streaming": "Streaming vom Handy",
   "Größe & Alltag/Größe": "enge Regale"
  },
  "hifi": {
@@ -408,7 +408,7 @@
  },
  "avr": {
   "Klang/Filme & Surround": "Filme mit Raumklang",
-  "Klang/Musik": "Musik",
+  "Klang/Musik": "reines Musikhören",
   "Kanäle & Leistung/Endstufen & Atmos-Ausbau": "viele Lautsprecher mit Atmos",
   "Kanäle & Leistung/Kraft für große Räume": "große Räume",
   "Einmessung": "schwierige Räume",
@@ -472,8 +472,8 @@
   "Wischen/Flecken & Kanten": "hartnäckige Flecken",
   "Akku": "große Wohnungen",
   "Wartung/Selbstreinigung": "wenig Handarbeit",
-  "Wartung/Frischwassertank": "große Flächen am Stück",
-  "Handhabung/Gewicht": "mehrere Etagen",
+  "Wartung/Frischwassertank": "seltenes Nachfüllen von Wasser",
+  "Handhabung/Gewicht": "leichtes Tragen zwischen Etagen",
   "Handhabung/Lautstärke": "leises Putzen"
  },
  "mowers": {
