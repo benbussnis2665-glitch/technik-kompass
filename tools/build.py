@@ -698,7 +698,7 @@ def build_product(g, p):
         tests.append(f'<li><span>{e(sw.get("src","Stiftung Warentest"))}</span><span class="v">{e(sw.get("w",""))}{(" (" + num(sw["n"]) + ")") if sw.get("n") is not None else ""}</span>'
                      f'<small>{e(sw.get("h",""))} · <a href="{e(sw["u"])}" rel="nofollow noopener" target="_blank">Quelle</a></small></li>')
     if de and "n" in de:
-        tests.append(f'<li><span>Deutsche Testnote <small style="display:inline">({f"Schnitt aus {de['c']} Tests" if de.get("c") else "Schnitt, Zahl der Tests: keine Angabe"})</small></span><span class="v">{num(de.get("n"))} · {e(de.get("w",""))}</span>'
+        tests.append(f'<li><span>Deutsche Testnote <small style="display:inline">({f"Schnitt aus {de['c']} Test{'' if de['c'] == 1 else 's'}" if de.get("c") else "Schnitt, Zahl der Tests: keine Angabe"})</small></span><span class="v">{num(de.get("n"))} · {e(de.get("w",""))}</span>'
                      f'<small><a href="{e(urljoin("https://www.testberichte.de/", de["u"]))}" rel="nofollow noopener" target="_blank">testberichte.de</a></small></li>')
         for m in de.get("m", [])[:5]: tests.append(f'<li><span>{e(m[0])}</span><span class="v">{e(m[1])}</span></li>')
     for x in (p.get("ext") or [])[:6]:

@@ -10,10 +10,15 @@ const ROOT=path.resolve(__dirname,'..');const OUT=path.join(ROOT,'assets/gen');
    Raster statt einer langen Reihe, weil iOS-Safari sehr breite Bilder schlecht verarbeitet. */
 const FR=120,PER=60,COLS=10,SW=400,SH=500;
 const slug=s=>{s=s.toLowerCase();for(const [a,b] of [["ä","ae"],["ö","oe"],["ü","ue"],["ß","ss"],["+"," plus "],["&"," und "]])s=s.split(a).join(b);return s.replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"")};
+/* Clip-Kopfhörer (Bauart „…-Clip“) klemmen am Ohr: eigene Zeichnung statt der Ohrbügel aus art() */
+function clipSvg(svg){const m=svg.match(/<rect x="26" y="58"[^>]*? fill="([^"]+)" stroke="([^"]+)"[\s\S]*?<circle cx="50" cy="75"[^>]*>/);if(!m)return svg;const [,f,k]=m,i=svg.indexOf(m[0])+m[0].length;
+  const one=t=>`<g transform="${t}"><path d="M29 41C18 36 18 16 31 14C38 13 42 18 42 25" stroke="${k}" stroke-width="5.4" fill="none" stroke-linecap="round"/><path d="M29 41C18 36 18 16 31 14C38 13 42 18 42 25" stroke="${f}" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="42" cy="31" r="7.5" fill="${f}" stroke="${k}" stroke-width=".7"/><circle cx="40" cy="31" r="3.2" fill="#1d1e22"/><rect x="23" y="33" width="11" height="17" rx="5.5" fill="${f}" stroke="${k}" stroke-width=".7"/></g>`;
+  return svg.slice(0,i)+one('')+one('translate(100 0) scale(-1 1)')+'</svg>'}
 (async()=>{
   for(const d of ['p','s','c'])fs.mkdirSync(path.join(OUT,d),{recursive:true});
   const html=fs.readFileSync(path.join(ROOT,'src/original.html'),'utf8')
     .replace(';/* ==== 30-p3d.js ==== */',';window.__TKX={art};/* ==== 30-p3d.js ==== */');
+  const clip={};for(const g of JSON.parse(html.match(/<script type="application\/json" id="ranking-data">([\s\S]*?)<\/script>/)[1]).groups)if(g.id==='sport-hp')for(const p of g.products)if(/clip/i.test((p.sp||{}).Bauart||''))clip[g.id+'|'+p.n]=1;
   const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
   const pg=await b.newPage({viewport:{width:1200,height:900},colorScheme:'light'});
   pg.on('pageerror',e=>console.log('Seitenfehler:',String(e).slice(0,200)));
@@ -54,7 +59,7 @@ const slug=s=>{s=s.toLowerCase();for(const [a,b] of [["ä","ae"],["ö","oe"],["�
           if(defs)s=s.replace(/^(<svg[^>]*>)/,'$1<defs>'+defs+'</defs>');return s},[g.id,i]);
         if(!s.startsWith('<svg')){continue}
         const svg=s.replace('<svg class="art" width="400" height="400"','<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"');
-        man.products[key]={img:wr('p/'+base+'.svg',svg),kind:'svg'};
+        man.products[key]={img:wr('p/'+base+'.svg',clip[key]?clipSvg(svg):svg),kind:'svg'};
       }
     }
     process.stdout.write(g.id+' ');
